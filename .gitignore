@@ -5,3 +5,7 @@
 .env
 # 평가 원본(요약·문장별·회차별 CSV)은 로컬에만 둔다
 docs/testing/eval-results/
+
+# Claude Code 개인 설정과 hook 실행 로그는 커밋하지 않는다
+.claude/settings.local.json
+.claude/logs/
