@@ -11,7 +11,9 @@ FE="$ROOT/take-care-of-my-fridge-fe"
 BE="$ROOT/take-care-of-my-fridge-be"
 export CLAUDE_PROJECT_DIR="$ROOT"
 export HOOK_LOG_FILE="$(mktemp -t hook-test-log)"
-trap 'rm -f "$HOOK_LOG_FILE"' EXIT
+TMP_ROOT="$(mktemp -d -t hook-test)"
+FE_TMP="$FE/src/__hook_test_$$"
+trap 'rm -rf "$HOOK_LOG_FILE" "$TMP_ROOT" "$FE_TMP".ts "$FE_TMP".scss "$FE/__hook_test_$$.md"' EXIT
 
 pass=0
 fail=0
@@ -87,6 +89,219 @@ commands() {
   done
 }
 
+# ---------- 2단계: PostToolUse·Stop hook ----------
+# 경고 hook은 항상 exit 0이므로 stdout(JSON) 내용으로 판정한다.
+#   WARN = exit 0 + additionalContext 출력, NONE = exit 0 + 출력 없음
+
+json_text() { # JSON 문자열 이스케이프(줄바꿈 포함)
+  printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' | awk '{ printf "%s%s", (NR > 1 ? "\\n" : ""), $0 }'
+}
+
+record() { # ok(1/0) parser hook expected rc desc
+  local result=FAIL
+  if [ "$1" = 1 ]; then
+    result=PASS
+    pass=$((pass + 1))
+  else
+    fail=$((fail + 1))
+  fi
+  printf '%-4s  %-6s  %-14s  %-5s  exit=%-3s %s\n' "$result" "$2" "$3" "$4" "$5" "$6"
+}
+
+# check-java-rules: 위반이 미리 커밋된 임시 저장소에서 편집 결과를 흉내 낸다.
+JT="$TMP_ROOT/java"
+JBE="$JT/take-care-of-my-fridge-be"
+mkdir -p "$JBE/src/main/java/a" "$JBE/src/test/java/a"
+printf 'package a;\n\nimport java.util.*;\n\n@Setter\nclass Legacy {\n}\n' >"$JBE/src/main/java/a/Legacy.java"
+printf 'package a;\n\nclass LegacyTest {\n    void t() {\n        assertEquals(1, 1);\n    }\n}\n' >"$JBE/src/test/java/a/LegacyTest.java"
+git -C "$JT" init -q
+git -C "$JT" add -A
+git -C "$JT" -c user.name=t -c user.email=t@t commit -qm init
+
+MAIN=take-care-of-my-fridge-be/src/main/java/a/Legacy.java
+TEST=take-care-of-my-fridge-be/src/test/java/a/LegacyTest.java
+
+# java_case parser 기대 도구 상대경로 텍스트 설명 [WARN일 때 출력에 있어야 할 문구]
+# Edit·MultiEdit는 기존 파일 끝에 텍스트를 덧붙인 결과로, Write는 파일 전체로 본다.
+java_case() {
+  local parser="$1" expected="$2" tool="$3" rel="$4" text="$5" desc="$6" want="$7"
+  local f="$JT/$rel" input out rc ok=0
+  mkdir -p "$(dirname "$f")"
+  case "$tool" in
+    Write)
+      printf '%s\n' "$text" >"$f"
+      input="{\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":\"$f\",\"content\":\"$(json_text "$text")\"}}" ;;
+    MultiEdit) # 텍스트의 각 줄을 edits 항목 하나로 본다
+      printf '%s\n' "$text" >>"$f"
+      local edits="" line
+      while IFS= read -r line; do
+        edits="$edits${edits:+,}{\"old_string\":\"x\",\"new_string\":\"$(json_text "$line")\"}"
+      done <<EOF
+$text
+EOF
+      input="{\"tool_name\":\"MultiEdit\",\"tool_input\":{\"file_path\":\"$f\",\"edits\":[$edits]}}" ;;
+    *)
+      printf '%s\n' "$text" >>"$f"
+      input="{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"$f\",\"old_string\":\"x\",\"new_string\":\"$(json_text "$text")\"}}" ;;
+  esac
+  out="$(printf '%s' "$input" | HOOK_JSON_PARSER="$parser" bash "$HOOK_DIR/check-java-rules.sh" 2>&1)"
+  rc=$?
+  git -C "$JT" checkout -q -- .
+  git -C "$JT" clean -fdq
+  if [ "$expected" = WARN ]; then
+    [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q '"additionalContext"' &&
+      { [ -z "$want" ] || printf '%s' "$out" | grep -qF -- "$want"; } && ok=1
+  else
+    [ "$rc" -eq 0 ] && [ -z "$out" ] && ok=1
+  fi
+  record "$ok" "$parser" check-java-rules "$expected" "$rc" "$desc"
+  [ "$ok" = 1 ] || printf '      출력: %s\n' "$out"
+}
+
+java_rules() {
+  local p="$1"
+  java_case "$p" WARN Edit "$MAIN" $'@Setter\nprivate String name;' "@Setter (8번 줄로 위치 보고)" "Legacy.java:8: @Setter"
+  java_case "$p" WARN Edit "$MAIN" '@Data' "@Data" "@Data 금지"
+  java_case "$p" WARN Edit "$MAIN" '@AllArgsConstructor' "@AllArgsConstructor" "@AllArgsConstructor 금지"
+  java_case "$p" WARN Edit "$MAIN" $'@Autowired\nprivate FooRepository repo;' "필드 @Autowired (다음 줄 필드)" "필드 주입"
+  java_case "$p" WARN Edit "$MAIN" '@Autowired private FooRepository repo;' "필드 @Autowired (같은 줄)" "필드 주입"
+  java_case "$p" WARN Edit "$MAIN" 'import java.time.*;' "와일드카드 import" "와일드카드"
+  java_case "$p" WARN Edit "$MAIN" 'import static org.assertj.core.api.Assertions.*;' "static 와일드카드 import" "와일드카드"
+  java_case "$p" WARN Edit "$TEST" 'assertEquals(1, result);' "assertEquals (테스트에도 적용)" "JUnit 단언 금지"
+  java_case "$p" WARN Edit "$TEST" 'Assertions.assertThrows(X.class, () -> run());' "Assertions.assertThrows" "JUnit 단언 금지"
+  java_case "$p" WARN Edit "$TEST" 'import static org.junit.jupiter.api.Assertions.assertTrue;' "JUnit Assertions import" "JUnit 단언 import"
+  java_case "$p" WARN Write take-care-of-my-fridge-be/src/main/java/a/NewDto.java $'package a;\n\n@Data\npublic class NewDto {\n}' "Write 새 파일의 @Data" "NewDto.java:3"
+  java_case "$p" WARN MultiEdit "$MAIN" $'@Getter\n@Setter' "MultiEdit edits[]의 @Setter" "@Setter 금지"
+  java_case "$p" NONE Edit "$MAIN" $'@Autowired\npublic Legacy(Bar bar) {\n}' "생성자 @Autowired"
+  java_case "$p" NONE Edit "$MAIN" $'@Autowired(required = false)\npublic Legacy(Bar bar) {\n}' "생성자 @Autowired(required = false)"
+  java_case "$p" NONE Edit "$MAIN" $'@Getter\n@Builder\n@RequiredArgsConstructor' "허용 롬복"
+  java_case "$p" NONE Edit "$TEST" '@DataJpaTest' "@DataJpaTest (@Data와 구분)"
+  java_case "$p" NONE Edit "$MAIN" '// @Setter는 쓰지 않는다' "주석 속 @Setter"
+  java_case "$p" NONE Edit "$TEST" $'@Autowired\nprivate MockMvc mvc;' "테스트의 필드 @Autowired (제외)"
+  java_case "$p" NONE Edit "$TEST" 'assertThat(result).isEqualTo(1);' "AssertJ assertThat"
+  java_case "$p" NONE Edit "$TEST" 'assertThatThrownBy(() -> run()).isInstanceOf(X.class);' "AssertJ assertThatThrownBy"
+  java_case "$p" NONE Edit "$MAIN" 'private int count;' "편집 밖의 기존 위반은 미보고"
+  java_case "$p" NONE Write take-care-of-my-fridge-be/README.md '@Setter' ".java 아닌 파일"
+  java_case "$p" NONE Write other/A.java '@Setter' "BE 밖의 .java"
+}
+
+# format-fe: 실제 FE 폴더에 임시 파일을 만들어 prettier·eslint를 돌린다(끝나면 삭제).
+fe_case() { # 기대(WARN/NONE) 파일 내용 설명 [출력에 있어야 할 문구] [출력에 없어야 할 문구] [기대 파일 내용]
+  local expected="$1" f="$2" content="$3" desc="$4" want="$5" unwanted="$6" after="$7"
+  local out rc ok=0
+  printf '%s\n' "$content" >"$f"
+  out="$(printf '{"tool_name":"Write","tool_input":{"file_path":"%s"}}' "$(json_text "$f")" |
+    bash "$HOOK_DIR/format-fe.sh" 2>&1)"
+  rc=$?
+  if [ "$rc" -eq 0 ]; then
+    if [ "$expected" = WARN ]; then
+      printf '%s' "$out" | grep -q '"additionalContext"' && ok=1
+    else
+      [ -z "$out" ] && ok=1
+    fi
+    [ -n "$want" ] && ! printf '%s' "$out" | grep -qF -- "$want" && ok=0
+    [ -n "$unwanted" ] && printf '%s' "$out" | grep -qF -- "$unwanted" && ok=0
+    [ -n "$after" ] && [ "$(cat "$f")" != "$after" ] && ok=0
+  fi
+  rm -f "$f"
+  record "$ok" - format-fe "$expected" "$rc" "$desc"
+  [ "$ok" = 1 ] || printf '      출력: %s\n' "$out"
+}
+
+format_fe() {
+  if [ ! -x "$FE/node_modules/.bin/prettier" ]; then
+    echo "SKIP  -       format-fe        -      node_modules 없음: format-fe 테스트를 건너뜀"
+    return
+  fi
+  fe_case WARN "$FE_TMP.ts" 'export const a   =  1' "포맷이 틀린 .ts → prettier 적용" "prettier가" "eslint" "export const a = 1;"
+  fe_case WARN "$FE_TMP.ts" 'export const b: any = 1;' "eslint 오류 전달(자동 수정 안 함)" "no-explicit-any" "prettier가" "export const b: any = 1;"
+  fe_case NONE "$FE_TMP.ts" 'export const c = 1;' "포맷·lint 문제 없는 .ts"
+  fe_case WARN "$FE_TMP.scss" '.a{color:red}' "포맷이 틀린 .scss → prettier만" "prettier가" "eslint"
+  fe_case NONE "$FE/__hook_test_$$.md" '#  제목' "FE 안의 .md는 무시" "" "" "#  제목"
+  fe_case NONE "$TMP_ROOT/outside.ts" 'export const d   =  1' "FE 밖의 .ts는 무시" "" "" "export const d   =  1"
+}
+
+# gate-compile: 임시 저장소에서 검사 명령을 가짜로 바꿔 판정·카운터만 확인한다.
+GT="$TMP_ROOT/gate"
+mkdir -p "$GT/take-care-of-my-fridge-be/src/main/java/a" "$GT/take-care-of-my-fridge-fe/src" "$GT/docs"
+echo 'class A {}' >"$GT/take-care-of-my-fridge-be/src/main/java/a/A.java"
+echo 'export const x = 1;' >"$GT/take-care-of-my-fridge-fe/src/x.ts"
+echo '# doc' >"$GT/docs/a.md"
+echo '# be' >"$GT/take-care-of-my-fridge-be/README.md"
+git -C "$GT" init -q
+git -C "$GT" add -A
+git -C "$GT" -c user.name=t -c user.email=t@t commit -qm init
+MARK="$TMP_ROOT/gate-mark"
+CNT="$TMP_ROOT/gate-count"
+ERRF="$TMP_ROOT/gate-err"
+GATE_OK="echo run >>'$MARK'"
+GATE_FAIL="echo run >>'$MARK'; echo 'src/main/java/a/A.java:1: error: cannot find symbol' >&2; exit 1"
+GATE_FAIL_VARY="echo run >>'$MARK'; n=\$(cat '$CNT' 2>/dev/null || echo 0); n=\$((n + 1)); echo \$n >'$CNT'; echo \"A.java:\$n: error: e\$n\" >&2; exit 1"
+GATE_FAIL_FILE="echo run >>'$MARK'; cat '$ERRF' >&2; exit 1"
+GATE_FE_FAIL="echo run >>'$MARK'; echo 'src/x.ts(1,1): error TS2322: bad' >&2; exit 1"
+
+# gate_case parser 세션 BE명령 FE명령 기대종료코드 설명 [출력에 있어야 할 문구] [run|norun: 검사 명령 실행 여부]
+gate_case() {
+  local parser="$1" sid="$2" be_cmd="$3" fe_cmd="$4" want_rc="$5" desc="$6" want="$7" ran="$8"
+  local out rc ok=0
+  rm -f "$MARK"
+  out="$(printf '{"hook_event_name":"Stop","session_id":"%s","stop_hook_active":false}' "$sid" |
+    CLAUDE_PROJECT_DIR="$GT" HOOK_STATE_DIR="$GATE_STATE" HOOK_JSON_PARSER="$parser" \
+      GATE_BE_CMD="$be_cmd" GATE_FE_CMD="$fe_cmd" bash "$HOOK_DIR/gate-compile.sh" 2>&1)"
+  rc=$?
+  [ "$rc" -eq "$want_rc" ] && ok=1
+  [ -n "$want" ] && ! printf '%s' "$out" | grep -qF -- "$want" && ok=0
+  [ "$ran" = run ] && [ ! -f "$MARK" ] && ok=0
+  [ "$ran" = norun ] && [ -f "$MARK" ] && ok=0
+  local exp=ALLOW
+  [ "$want_rc" -eq 2 ] && exp=BLOCK
+  record "$ok" "$parser" gate-compile "$exp" "$rc" "$desc"
+  [ "$ok" = 1 ] || printf '      출력: %s\n' "$out"
+}
+
+gate() {
+  local p="$1"
+  local java="$GT/take-care-of-my-fridge-be/src/main/java/a/A.java"
+  GATE_STATE="$TMP_ROOT/gate-state-$p"
+  rm -rf "$GATE_STATE" "$CNT"
+  git -C "$GT" checkout -q -- .
+  git -C "$GT" clean -fdq
+
+  gate_case "$p" s1 "$GATE_FAIL" "$GATE_FE_FAIL" 0 "변경 없음 → 건너뜀" "" norun
+  echo '추가' >>"$GT/docs/a.md"
+  echo '추가' >>"$GT/take-care-of-my-fridge-be/README.md"
+  gate_case "$p" s1 "$GATE_FAIL" "$GATE_FE_FAIL" 0 "문서만 변경 → 건너뜀" "" norun
+
+  echo '// 1' >>"$java"
+  gate_case "$p" s1 "$GATE_FAIL" "" 2 "BE 실패 1회 → 차단" "같은 오류 1/3회" run
+  gate_case "$p" s1 "$GATE_FAIL" "" 2 "같은 오류 2회 → 차단" "같은 오류 2/3회" run
+  gate_case "$p" s1 "$GATE_FAIL" "" 0 "같은 오류 3회 → 사람에게 넘김" "같은 컴파일 오류가 3회" run
+  gate_case "$p" s1 "$GATE_FAIL" "" 2 "넘긴 뒤 카운터 초기화 → 다시 1회째 차단" "같은 오류 1/3회" run
+  gate_case "$p" s1 "$GATE_OK" "" 0 "성공 → 통과" "" run
+  gate_case "$p" s1 "$GATE_FAIL" "" 0 "성공 후 변경 없음 → 다시 돌리지 않음" "" norun
+
+  echo '// 2' >>"$java"
+  gate_case "$p" s2 "$GATE_FAIL_VARY" "" 2 "서명이 바뀌는 실패 1회 → 차단" "연속 차단 1/5회" run
+  gate_case "$p" s2 "$GATE_FAIL_VARY" "" 2 "서명이 바뀌는 실패 2회 → 차단" "같은 오류 1/3회" run
+  gate_case "$p" s2 "$GATE_FAIL_VARY" "" 2 "서명이 바뀌는 실패 3회 → 차단" "연속 차단 3/5회" run
+  gate_case "$p" s2 "$GATE_FAIL_VARY" "" 2 "서명이 바뀌는 실패 4회 → 차단" "연속 차단 4/5회" run
+  gate_case "$p" s2 "$GATE_FAIL_VARY" "" 0 "서명이 계속 바뀌어도 5회째 → 사람에게 넘김" "연속 차단이 5회" run
+
+  echo 'A.java:1: error: a' >"$ERRF"
+  gate_case "$p" s3 "$GATE_FAIL_FILE" "" 2 "오류 A 1회 → 차단" "같은 오류 1/3회" run
+  gate_case "$p" s3 "$GATE_FAIL_FILE" "" 2 "오류 A 2회 → 차단" "같은 오류 2/3회" run
+  echo 'A.java:2: error: b' >"$ERRF"
+  gate_case "$p" s3 "$GATE_FAIL_FILE" "" 2 "오류 B로 바뀜 → 같은 오류 카운터 초기화" "같은 오류 1/3회" run
+
+  git -C "$GT" checkout -q -- "$java"
+  echo 'export const y = 2;' >>"$GT/take-care-of-my-fridge-fe/src/x.ts"
+  gate_case "$p" s4 "$GATE_FAIL" "$GATE_FE_FAIL" 2 "FE만 변경 → typecheck 실패 차단(BE 미실행)" "error TS2322" run
+  gate_case "$p" s4 "$GATE_FAIL" "$GATE_OK" 0 "FE typecheck 성공 → 통과" "" run
+
+  echo '// 3' >>"$java"
+  gate_case "$p" s5 "" "$GATE_OK" 0 "gradlew 없음 → 막지 않고 미실행 알림" "미실행" ""
+}
+
 printf '%-4s  %-6s  %-14s  %-5s  %-8s %s\n' 결과 파서 hook 기대 종료코드 케이스
 for parser in jq plutil; do
   if [ "$parser" = jq ] && ! command -v jq >/dev/null 2>&1; then
@@ -95,7 +310,10 @@ for parser in jq plutil; do
   fi
   paths "$parser"
   commands "$parser"
+  java_rules "$parser"
+  gate "$parser"
 done
+format_fe
 
 # SessionStart: 항상 exit 0, 브랜치 정보 출력
 out="$(printf '{"hook_event_name":"SessionStart","source":"startup"}' | bash "$HOOK_DIR/session-context.sh" 2>&1)"
@@ -116,6 +334,17 @@ else
   echo "FAIL  -       hook log         -      차단 기록이 로그에 없음"
   fail=$((fail + 1))
 fi
+
+# 2단계 hook의 경고·차단·넘김이 로그에 남는지
+for k in 'check-java-rules	warn:' 'gate-compile	blocked:' 'gate-compile	handoff:'; do
+  if grep -qF "$k" "$HOOK_LOG_FILE"; then
+    echo "PASS  -       hook log         -      로그 기록: $k"
+    pass=$((pass + 1))
+  else
+    echo "FAIL  -       hook log         -      로그 없음: $k"
+    fail=$((fail + 1))
+  fi
+done
 
 echo
 echo "합계: PASS $pass / FAIL $fail"

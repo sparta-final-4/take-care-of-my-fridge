@@ -12,8 +12,12 @@
       "Bash(pnpm format*)",
       "Bash(pnpm exec prettier *)",
       "Bash(pnpm exec eslint *)",
+      "Bash(cd take-care-of-my-fridge-be)",
+      "Bash(cd take-care-of-my-fridge-fe)",
       "Bash(./gradlew compileJava*)",
-      "Bash(./gradlew compileTestJava*)"
+      "Bash(./gradlew compileTestJava*)",
+      "Bash(./gradlew test*)",
+      "Bash(bash .claude/hooks/test-hooks.sh)"
     ],
     "ask": [
       "Bash(pnpm add*)",
@@ -56,6 +60,33 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-commands.sh\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|MultiEdit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/check-java-rules.sh\""
+          },
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-fe.sh\"",
+            "timeout": 120
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/gate-compile.sh\"",
+            "timeout": 600
           }
         ]
       }
