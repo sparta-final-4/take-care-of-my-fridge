@@ -26,8 +26,25 @@ C단계에서 이 파일을 `.claude/agents/api-contract-checker.md`로 옮겨 s
 | 쪽 | 파일 |
 |---|---|
 | BE | `take-care-of-my-fridge-be/src/main/java/**/domain/<도메인>/controller/*`, 쓰는 `dto/*` record, 응답·요청에 쓰인 enum, 해당 `ErrorCode` 항목 |
-| 명세 | `docs/api/<도메인>-api.md` (`api-spec.md`의 도메인별 표에서 찾는다. 회원·인증·관리자는 `member-auth-admin-api.md`) |
+| 명세 | 아래 "명세 문서 짝짓기"로 찾은 `docs/api/` 파일 |
 | FE | `take-care-of-my-fridge-fe/openapi/fridge-api.json`의 해당 경로·스키마, `src/common/api/generated/`의 API 메서드·모델, `src/domains/<도메인>/api.ts` |
+
+## 명세 문서 짝짓기
+
+도메인 이름과 문서 이름이 다를 수 있다. 짝은 이 파일에 고정하지 않고 매번 `docs/api/`를 읽어서 정한다(`api-spec.md`는 제외).
+
+규칙은 0번부터 차례로 적용하고, 처음 짝지어진 규칙에서 멈춘다.
+
+0. BE 도메인 폴더에 `controller/`가 없으면 API가 없는 도메인이다. 대조 대상에서 빼고, 목록에는 "API 없음"으로 적는다.
+1. `<도메인>-api.md`가 있으면 그 파일과 짝짓는다.
+2. 1번이 없으면 파일 이름을 `-`로 나눈 조각 중에 도메인 이름과 같은 조각이 있는 파일을 찾는다. 예를 들어 `sale`은 `sale-event-api.md`, `admin`은 `member-auth-admin-api.md`와 짝지어진다. 후보가 정확히 하나일 때만 쓴다.
+3. 1·2번으로 짝을 찾지 못했으면(2번 후보가 없거나 여러 개) 그 도메인 컨트롤러의 엔드포인트 경로로 `docs/api/` 본문을 검색한다.
+   - 경로는 클래스의 `@RequestMapping`과 메서드 매핑을 합친 것이다.
+   - 명세는 경로에서 `/api`를 빼고 적으므로, `/api`를 뺀 경로로 검색한다. 예: `/api/webhooks/portone`은 `/webhooks/portone`으로 검색한다.
+   - 경로를 언급한 문서가 정확히 하나면 그 문서와 짝짓는다.
+4. 3번까지도 짝이 없거나 여러 개면 추측하지 않는다. "확인 필요"로 적고, 후보 목록과 `api-spec.md`의 "도메인별 API" 표를 근거로 붙인다.
+
+어느 문서와 짝지었는지는 "대조 범위"에 `도메인 → 문서 (규칙 1/2/3)` 형식으로 적는다.
 
 ## 비교 항목
 
@@ -65,6 +82,7 @@ C단계에서 이 파일을 `.claude/agents/api-contract-checker.md`로 옮겨 s
 - #n: 무엇이 다른지, 확인할 근거
 
 #### 대조 범위
+- 명세 짝: `도메인 → docs/api/파일 (규칙 1/2/3)`
 - 읽은 파일 목록
 - 대조하지 못한 대상과 이유
 ```
