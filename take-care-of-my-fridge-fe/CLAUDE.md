@@ -4,7 +4,8 @@
 
 ## 적용 메모
 
-- 이 문서가 프론트 규칙의 기준본이다. 경로·명령의 기준 디렉터리는 이 폴더(`take-care-of-my-fridge-fe/`)이고, `../docs` 폴더는 참고하지 않는다. 기존 코드와 충돌하면 이 문서가 우선이며 그 사실을 보고한다.
+- 경로·명령의 기준 디렉터리는 이 폴더(`take-care-of-my-fridge-fe/`)이고, `../docs` 폴더는 참고하지 않는다. 기존 코드와 충돌하면 이 문서가 우선이며 그 사실을 보고한다.
+- 이 문서는 프론트 핵심 원칙의 기준본이다. 상황별 세부 규칙(API 클라이언트, 반응형·접근성, 테마·SCSS)의 원본은 [../.claude/skills/](../.claude/skills/)의 해당 `fe-*` skill이며, 이 문서에는 연결만 둔다. 이 문서와 skill이 충돌하면 임의로 하나를 고르지 말고 충돌 내용을 알린다.
 - [공통 지침](../AGENTS.md)의 절차를 함께 적용한다.
 - 백엔드는 [../take-care-of-my-fridge-be](../take-care-of-my-fridge-be). 명세보다 실제 컨트롤러·DTO·직렬화가 우선이며, 다르면 프론트를 백엔드에 맞추고 보고한다.
 - `(예정)`이 붙은 파일·폴더는 아직 없다. 처음 필요할 때 이 문서의 위치와 이름으로 만든다.
@@ -15,7 +16,7 @@
 **시작 전**
 
 1. `node_modules`가 없거나 `pnpm-lock.yaml`이 바뀌었을 때만 `pnpm install --frozen-lockfile`.
-2. API를 다루는 작업이면 `fe-openapi-client` skill의 "시작 전 확인"을 먼저 따른다.
+2. API를 다루는 작업이면 [fe-openapi-client](../.claude/skills/fe-openapi-client/SKILL.md) skill의 "시작 전 확인"을 먼저 따른다.
 
 **완료 전** (모두 통과해야 완료)
 
@@ -131,6 +132,9 @@ src/
 - `message`·`notification`·`modal`은 `App.useApp()`으로 쓴다. React 밖(queryClient 등)에서는 `src/app/feedback.ts`의 `getFeedback()`을 쓴다(`FeedbackBridge`가 `useEffect`로 연결).
 - Primary 버튼은 같은 시각 영역(헤더·모달·카드·섹션)마다 하나. 위험 동작은 `danger`.
 - 버튼 문구: 등록, 수정, 삭제, 저장, 취소, 검색, 초기화.
+- 모든 화면은 관리자 화면을 포함해 모바일부터 데스크톱까지 깨지지 않는 반응형이어야 한다. 세부 방법은 [fe-responsive-a11y](../.claude/skills/fe-responsive-a11y/SKILL.md) skill을 따른다.
+- 클릭 요소는 `button`/`a` 또는 antd 컴포넌트를 쓴다(`div onClick` 금지). 이미지에는 `alt`를 반드시 넣는다.
+- SCSS에 색상·간격·radius·폰트 크기를 하드코딩하지 않는다. 대신 쓸 값은 [fe-theme-scss](../.claude/skills/fe-theme-scss/SKILL.md) skill을 따른다.
 
 | 목적                  | 패턴                                      |
 | --------------------- | ----------------------------------------- |
@@ -141,17 +145,17 @@ src/
 | 로딩 / 빈 상태 / 에러 | `Skeleton`·`Spin` / `Empty` / `Result`    |
 | 위험 동작 확인        | `Popconfirm`                              |
 
-### 7.2 반응형 (모든 화면 필수)
+### 7.2 반응형
 
-- 화면·컴포넌트를 만들거나 레이아웃을 바꿀 때는 `fe-responsive-a11y` skill을 따른다.
+- 화면·컴포넌트를 만들거나 레이아웃을 바꿀 때는 [fe-responsive-a11y](../.claude/skills/fe-responsive-a11y/SKILL.md) skill을 따른다.
 
 ### 7.3 접근성
 
-- 접근성 규칙은 `fe-responsive-a11y` skill에 있다.
+- 클릭 요소·`alt`는 7.1을 따르고, 키보드·포커스 규칙은 [fe-responsive-a11y](../.claude/skills/fe-responsive-a11y/SKILL.md) skill을 따른다.
 
 ### 7.4 테마·SCSS
 
-- 스타일·SCSS·antd 테마를 다룰 때는 `fe-theme-scss` skill을 따른다.
+- 스타일·SCSS·antd 테마를 다룰 때는 [fe-theme-scss](../.claude/skills/fe-theme-scss/SKILL.md) skill을 따른다.
 
 ## 8. API · 인증
 
@@ -159,7 +163,7 @@ src/
 
 - axios 인스턴스는 `src/common/api/axiosInstance.ts`의 `axiosInstance` 하나. HTTP 호출은 `src/domains/<domain>/api.ts`에서만 한다(예외: `axiosInstance.ts`의 CSRF 쿠키 발급).
 - `generated/`와 `openapi/`는 손으로 고치지 않는다.
-- API 함수·타입을 만들거나 바꿀 때는 `fe-openapi-client` skill을 따른다.
+- API 함수·타입을 만들거나 바꿀 때는 [fe-openapi-client](../.claude/skills/fe-openapi-client/SKILL.md) skill을 따른다.
 
 ### 8.2 TanStack Query
 

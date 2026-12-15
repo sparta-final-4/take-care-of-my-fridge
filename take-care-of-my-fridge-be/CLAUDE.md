@@ -1,7 +1,8 @@
 # CLAUDE.md — take-care-of-my-fridge-be
 
-take-care-of-my-fridge-be/ 개발 규칙. 이 문서와 기존 코드의 패턴을 따른다. 충돌하면 이 문서가 우선이며 그 사실을 보고한다.
-이 문서가 백엔드 규칙의 기준본이다. [docs/conventions/backend.md](../docs/conventions/backend.md)에는 팀 결정·참고만 두고 규칙을 복사하지 않는다.
+take-care-of-my-fridge-be/ 개발 규칙. 이 문서와 기존 코드의 패턴을 따른다. 기존 코드와 충돌하면 이 문서가 우선이며 그 사실을 보고한다.
+이 문서는 백엔드 핵심 원칙의 기준본이다. 상황별 세부 규칙(Repository·QueryDSL, Redis·잠금, Kafka 이벤트, 테스트 작성)의 원본은 [.claude/skills/](../.claude/skills/)의 해당 `be-*` skill이며, 이 문서에는 연결만 둔다. 이 문서와 skill이 충돌하면 임의로 하나를 고르지 말고 충돌 내용을 알린다.
+[docs/conventions/backend.md](../docs/conventions/backend.md)에는 팀 결정·참고만 두고 규칙을 복사하지 않는다.
 
 0. 작업 절차
    시작 전
@@ -86,13 +87,13 @@ take-care-of-my-fridge-be/ 개발 규칙. 이 문서와 기존 코드의 패턴�
 - 날짜/시간 필드는 ISO-8601 문자열 기준 직렬화를 기본으로 하며, 필요 시 @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")를 명시한다.
 
 4.5 Repository & QueryDSL
-- Repository·QueryDSL을 작성할 때는 `be-querydsl` skill을 따른다.
+- Repository·QueryDSL을 작성할 때는 [be-querydsl](../.claude/skills/be-querydsl/SKILL.md) skill을 따른다.
 
 4.6 Redis와 잠금
-- Redis 키·캐시·잠금을 다룰 때는 `be-redis-lock` skill을 따른다.
+- Redis 키·캐시·잠금을 다룰 때는 [be-redis-lock](../.claude/skills/be-redis-lock/SKILL.md) skill을 따른다.
 
 4.7 Kafka 이벤트
-- Kafka 토픽·이벤트·컨슈머를 다룰 때는 `be-kafka-event` skill을 따른다.
+- Kafka 토픽·이벤트·컨슈머를 다룰 때는 [be-kafka-event](../.claude/skills/be-kafka-event/SKILL.md) skill을 따른다.
 
 5. API 응답 및 에러 표준
 
@@ -199,4 +200,4 @@ public enum ErrorCode {
 ```
 
 6. 테스트 작성
-- 테스트를 작성·수정할 때는 `be-test-writing` skill을 따른다.
+- 테스트를 작성·수정할 때는 [be-test-writing](../.claude/skills/be-test-writing/SKILL.md) skill을 따른다.

@@ -9,5 +9,5 @@ BE CLAUDE.md 4.5(Repository & QueryDSL)에서 옮긴 규칙이다. 이 규칙의
 
 - 기본 CRUD는 JpaRepository<Entity, Long>을 상속한다.
 - 동적 쿼리, 복잡한 조인은 {Domain}RepositoryCustom 인터페이스와 {Domain}RepositoryImpl 구현체로 분리하여 JPAQueryFactory로 구현한다.
-- N+1 문제 방지를 위해 연관 엔티티 조회 시 join().fetchJoin()을 적극 사용한다.
-- 대량 배치 수정/삭제는 건당 쿼리 방지를 위해 Bulk 연산(execute() 또는 @Modifying)을 적용하고 영속성 컨텍스트 초기화를 처리한다.
+- 연관 엔티티를 조회하다 N+1이 생기면 join().fetchJoin()으로 해결한다.
+- 여러 행을 반복문으로 건별 수정·삭제하게 되면 Bulk 연산(execute() 또는 @Modifying)을 쓰고 영속성 컨텍스트를 초기화한다.
