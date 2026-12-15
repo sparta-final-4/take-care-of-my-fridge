@@ -32,8 +32,6 @@ README 예시보다 실제 코드가 우선이다. 아래를 읽고 같은 레�
 - `src/app/router.tsx`: `page(...)` 사용법, 레이아웃별 `children` 위치, `RequireAuth` 위치, `'*'`가 마지막인지
 - 같은 폴더(`src/pages/<영역>/`)의 비슷한 페이지 하나
 
-README의 "RequireAuth는 아직 없음" 문장은 지금 코드와 다르다. `router.tsx`의 실제 `RequireAuth` 배치를 따른다.
-
 ## 3. 추가
 
 README "새 페이지 추가"의 세 단계를 따른다.

@@ -36,7 +36,7 @@ export const ROUTES = {
 } as const;
 ```
 
-**2. 페이지 만들기: `src/pages/XxxPage.tsx`.** 페이지는 지연 로딩하므로 `default export`합니다. 스타일은 같은 폴더의 `XxxPage.module.scss`에 둡니다.
+**2. 페이지 만들기: `src/pages/<영역>/XxxPage.tsx`.** 페이지는 영역 폴더(`fridge`, `recipe`, `mypage` 등)에 둡니다. 영역이 없는 `MainPage`·`NotFoundPage`만 `src/pages/` 바로 아래에 둡니다. 페이지는 지연 로딩하므로 `default export`합니다. 스타일은 같은 폴더의 `XxxPage.module.scss`에 둡니다.
 
 ```tsx
 import { Typography } from 'antd';
@@ -56,14 +56,17 @@ export default function RecipeDetailPage() {
 ```tsx
 children: [
   { path: ROUTES.home, lazy: page(() => import('@/pages/MainPage')) },
-  { path: ROUTES.fridge, lazy: page(() => import('@/pages/FridgePage')) },
-  { path: ROUTES.recipeDetail, lazy: page(() => import('@/pages/RecipeDetailPage')) },
+  { path: ROUTES.recipeDetail, lazy: page(() => import('@/pages/recipe/RecipeDetailPage')) },
+  {
+    Component: RequireAuth,
+    children: [{ path: ROUTES.fridge, lazy: page(() => import('@/pages/fridge/FridgePage')) }],
+  },
 ],
 ```
 
-- 레이아웃 없는 화면(예: 로그인)은 `MainLayout` 블록 밖, `'*'` 항목 위에 둡니다.
+- 로그인·회원가입 화면도 `MainLayout`의 `children`에 있습니다. 지금 `MainLayout` 블록 밖에 있는 화면은 `'*'`(404, `NotFoundPage`) 하나뿐입니다. 헤더 없는 화면이 새로 필요하면 `MainLayout` 블록 밖, `'*'` 항목 위에 둡니다.
 - `'*'`(404)는 항상 마지막입니다.
-- 로그인이 필요한 화면은 `RequireAuth` 아래에 둘 예정입니다. 인증 정책이 정해지기 전이라 아직 없으므로 지금은 일반 페이지로 추가합니다.
+- 로그인이 필요한 화면은 `Component: RequireAuth` 라우트의 `children`에 둡니다. 로그인하지 않았으면 `RequireAuth`가 현재 경로를 `redirect`로 붙여 로그인 화면으로 보냅니다.
 
 **링크·이동.** 경로는 `ROUTES`로 쓰고, 파라미터 경로는 `generatePath`로 만듭니다. import는 `react-router`에서 합니다(`react-router-dom`은 ESLint 오류).
 
