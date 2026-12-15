@@ -19,8 +19,46 @@ if [ -z "$cmd" ]; then
 fi
 
 # 따옴표 밖의 구분자를 줄바꿈으로 바꾼다. 큰따옴표 안의 $( 와 ` 는 명령 치환이므로 구분자로 본다.
+#
+# heredoc(<<EOF, <<-EOF, <<'EOF', <<"EOF", <<\EOF): 시작 줄의 명령은 평소처럼 검사하고,
+# 다음 줄부터 끝 표시 줄까지의 본문은 명령으로 읽지 않는다(문서·커밋 메시지 속 "npm install" 오탐 방지).
+#  - 끝 표시를 따옴표나 \로 감싼 heredoc: 본문을 전혀 검사하지 않는다(셸도 본문을 실행하지 않음).
+#  - 감싸지 않은 heredoc: 셸이 본문의 $( ) 와 ` ` 를 실제로 실행하므로 그 안만 명령으로 검사한다.
+#  - <<<(here-string)는 heredoc이 아니다.
+#  - 한 줄에 heredoc이 여러 개면(cat <<A <<B) 본문을 순서대로 처리한다.
 segments="$(printf '%s\n' "$cmd" | awk '
-  BEGIN { sq = 0; dq = 0 }
+  BEGIN { sq = 0; dq = 0; nh = 0; hi = 0 }
+  # 본문 줄 처리
+  hi < nh {
+    line = $0
+    if (hdash[hi]) sub(/^\t+/, "", line)
+    if (line == hd[hi]) {
+      hi++
+      if (hi == nh) { nh = 0; hi = 0 }
+      print ""
+      next
+    }
+    out = ""
+    if (!hquote[hi]) {
+      # 감싸지 않은 heredoc: 명령 치환 안의 글자만 구간으로 꺼낸다.
+      inside = 0
+      n = length($0)
+      for (i = 1; i <= n; i++) {
+        c = substr($0, i, 1)
+        nx = substr($0, i + 1, 1)
+        if (c == "\\") { if (inside) out = out c nx; i++; continue }
+        if (c == "$" && nx == "(") { out = out "\n"; inside = 1; i++; continue }
+        if (c == "`") { out = out "\n"; inside = !inside; continue }
+        if (c == ")" && inside) { out = out "\n"; inside = 0; continue }
+        if (inside) {
+          if (c == ";" || c == "|" || c == "&") out = out "\n"
+          else out = out c
+        }
+      }
+    }
+    print out
+    next
+  }
   {
     out = ""
     n = length($0)
@@ -34,6 +72,34 @@ segments="$(printf '%s\n' "$cmd" | awk '
       if (c == "$" && nx == "(") { out = out "\n"; i++; continue }
       if (c == "`") { out = out "\n"; continue }
       if (dq) { out = out c; continue }
+      if (c == "<" && nx == "<") {
+        if (substr($0, i + 2, 1) == "<") { out = out "<<<"; i += 2; continue }
+        # heredoc 끝 표시를 읽는다.
+        j = i + 2
+        dash = 0
+        if (substr($0, j, 1) == "-") { dash = 1; j++ }
+        while (j <= n && (substr($0, j, 1) == " " || substr($0, j, 1) == "\t")) j++
+        word = ""; quoted = 0
+        while (j <= n) {
+          d = substr($0, j, 1)
+          if (d == "\047" || d == "\"") {
+            quoted = 1
+            k = index(substr($0, j + 1), d)
+            if (k == 0) { word = word substr($0, j + 1); j = n + 1; break }
+            word = word substr($0, j + 1, k - 1)
+            j += k + 1
+            continue
+          }
+          if (d == "\\") { quoted = 1; word = word substr($0, j + 1, 1); j += 2; continue }
+          if (d == " " || d == "\t" || d == ";" || d == "|" || d == "&" || d == "(" || d == ")" || d == "<" || d == ">") break
+          word = word d
+          j++
+        }
+        if (word != "") { hd[nh] = word; hdash[nh] = dash; hquote[nh] = quoted; nh++ }
+        out = out " "
+        i = j - 1
+        continue
+      }
       if (c == ";" || c == "|" || c == "&" || c == "(" || c == ")" || c == "{" || c == "}") { out = out "\n"; continue }
       out = out c
     }

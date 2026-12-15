@@ -18,14 +18,11 @@ trap 'rm -rf "$HOOK_LOG_FILE" "$TMP_ROOT" "$FE_TMP".ts "$FE_TMP".scss "$FE/__hoo
 pass=0
 fail=0
 
-json_str() { # JSON 문자열 이스케이프
-  printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
-}
 
 run_case() { # parser hook expected tool field value 설명
   local parser="$1" hook="$2" expected="$3" tool="$4" field="$5" value="$6" desc="$7"
   local input rc result
-  input="{\"tool_name\":\"$tool\",\"tool_input\":{\"$field\":\"$(json_str "$value")\"}}"
+  input="{\"tool_name\":\"$tool\",\"tool_input\":{\"$field\":\"$(json_text "$value")\"}}"
   printf '%s' "$input" | HOOK_JSON_PARSER="$parser" bash "$HOOK_DIR/$hook" >/dev/null 2>&1
   rc=$?
   local want=0
@@ -75,6 +72,27 @@ commands() {
     'grep -r npm src' 'echo "npx"' "echo 'npm i; yarn'" 'git commit -m "npm 대신 pnpm 사용"' \
     'cat package.json | grep yarn' 'ls node_modules/.bin/npx-thing' './gradlew compileJava'; do
     run_case "$p" guard-commands.sh ALLOW Bash command "$c" "$c"
+  done
+  # heredoc: 시작 줄의 명령은 검사하고, 본문 줄은 명령으로 읽지 않는다.
+  local nl=$'\n'
+  for c in "cat > notes.md <<EOF${nl}npm install${nl}EOF" \
+    "cat <<'EOF' > a.sh${nl}npx tsc${nl}yarn add x; npm ci${nl}EOF${nl}pnpm build" \
+    "git commit -F - <<\"MSG\"${nl}npm install 대신 pnpm install${nl}MSG" \
+    "cat <<-EOF > a.md${nl}npm install${nl}EOF" \
+    "cat <<A <<B${nl}npm i${nl}A${nl}yarn${nl}B" \
+    "cat > a.md <<EOF${nl}cat .env 로 읽지 말 것${nl}EOF" \
+    "cat > a.md <<EOF${nl}버전: \$(pnpm -v)${nl}EOF" \
+    'grep x <<< "npm install"'; do
+    run_case "$p" guard-commands.sh ALLOW Bash command "$c" "heredoc: ${c//$nl/⏎}"
+  done
+  for c in "npm install && cat > a.md <<EOF${nl}hello${nl}EOF" \
+    "npm ci${nl}cat <<EOF${nl}x${nl}EOF" \
+    "npx prettier --stdin <<EOF${nl}x${nl}EOF" \
+    "cat > a.md <<EOF${nl}x${nl}EOF${nl}npm install" \
+    "cat <<A <<B${nl}x${nl}A${nl}y${nl}B${nl}yarn" \
+    "cat > a.md <<EOF${nl}x${nl}EOF${nl}cat .env" \
+    "cat > a.md <<EOF${nl}버전: \$(npm -v)${nl}EOF"; do
+    run_case "$p" guard-commands.sh BLOCK Bash command "$c" "heredoc: ${c//$nl/⏎}"
   done
   # env 파일 읽기 (허용: .env.example, .env.production)
   for c in 'cat take-care-of-my-fridge-fe/.env' 'grep KEY .env.local' 'head -n 3 take-care-of-my-fridge-be/.env' \
