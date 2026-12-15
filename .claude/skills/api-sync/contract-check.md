@@ -16,7 +16,7 @@ C단계에서 이 파일을 `.claude/agents/api-contract-checker.md`로 옮겨 s
 
 - [AGENTS.md](../../../AGENTS.md) "API 정합성": 어느 쪽을 기준으로 맞추는지
 - [docs/api/api-spec.md](../../../docs/api/api-spec.md) "공통 규칙": 응답 래퍼, 공통 오류 코드, 날짜 형식
-- [FE CLAUDE.md](../../../take-care-of-my-fridge-fe/CLAUDE.md) 8.1: 생성 클라이언트와 타입 사용 규칙
+- [fe-openapi-client](../fe-openapi-client/SKILL.md): 생성 클라이언트와 타입 사용 규칙
 - [FE README](../../../take-care-of-my-fridge-fe/README.md#api-클라이언트-생성): 스펙·generated 갱신 방법
 
 ## 읽을 곳
@@ -56,7 +56,7 @@ C단계에서 이 파일을 `.claude/agents/api-contract-checker.md`로 옮겨 s
 6. 오류 코드와 HTTP 상태
 7. FE `api.ts`가 생성 메서드를 쓰지 않고 직접 정의한 타입·호출이 있으면 그 내용
 
-생성 모델의 응답 필드가 모두 선택(`?`)인 것은 알려진 사항이므로 불일치로 세지 않는다(FE CLAUDE.md 8.1 "타입").
+생성 모델의 응답 필드가 모두 선택(`?`)인 것은 알려진 사항이므로 불일치로 세지 않는다(`fe-openapi-client` "타입").
 
 ## 판단
 

@@ -9,14 +9,13 @@
 - 백엔드는 [../take-care-of-my-fridge-be](../take-care-of-my-fridge-be). 명세보다 실제 컨트롤러·DTO·직렬화가 우선이며, 다르면 프론트를 백엔드에 맞추고 보고한다.
 - `(예정)`이 붙은 파일·폴더는 아직 없다. 처음 필요할 때 이 문서의 위치와 이름으로 만든다.
 - 30분 미사용 시 자동 로그아웃한다. 현재 프론트는 보호 API 401에서 재발급 후 한 번 재시도하고, 만료·정지 시 로그인으로 이동한다. 가입 비밀번호 규칙은 백엔드 DTO를 따른다. 이메일 인증은 현재 API에 없다.
-- API 클라이언트는 `openapi-generator-cli`로 생성한다(8.1). 생성 결과는 스펙과 함께 커밋하며, 생성·협업 절차는 [README](README.md#api-클라이언트-생성)를 따른다.
 
 ## 0. 작업 절차
 
 **시작 전**
 
 1. `node_modules`가 없거나 `pnpm-lock.yaml`이 바뀌었을 때만 `pnpm install --frozen-lockfile`.
-2. API를 다루는 작업이면 먼저 `../take-care-of-my-fridge-be`의 컨트롤러·DTO·`global/response/ApiResponse.java`를 읽고 `openapi/fridge-api.json`과 맞는지 확인한다. 다르면 스펙을 손으로 고치지 않고 사용자에게 알린다(백엔드를 띄워 `pnpm oag:generate`로 갱신해야 한다).
+2. API를 다루는 작업이면 `fe-openapi-client` skill의 "시작 전 확인"을 먼저 따른다.
 
 **완료 전** (모두 통과해야 완료)
 
@@ -117,7 +116,7 @@ src/
 
 - `createBrowserRouter`·`generatePath`는 `react-router`, `RouterProvider`는 `react-router/dom`.
 - 경로 문자열은 `src/app/paths.ts`의 `ROUTES`에만 두고, 파라미터 경로는 `generatePath`로 만든다.
-- 페이지는 `src/pages/XxxPage.tsx`(폴더 없이)로 만들고 `src/app/router.tsx`에 등록한다. 추가 절차는 [README](README.md#새-페이지-추가).
+- 페이지는 `src/pages/<영역>/XxxPage.tsx`로 만들고(영역이 없는 `MainPage`·`NotFoundPage`만 `src/pages/` 바로 아래), 그 페이지만 쓰는 섹션은 같은 영역 폴더에 둔다. `src/app/router.tsx`에 등록한다. 추가 절차는 [README](README.md#새-페이지-추가).
 - 레이아웃은 정적 import 후 `Component`로, **lazy는 페이지에만**. 로그인이 필요한 화면은 `RequireAuth` 라우트 아래에 둔다.
 - 에러는 `errorElement`, 404·권한 없음은 antd `Result`.
 - 배포 시 SPA 화면 경로에만 `index.html`을 응답한다. 정적 파일 404·API 오류까지 바꾸지 않는다.
@@ -144,60 +143,23 @@ src/
 
 ### 7.2 반응형 (모든 화면 필수)
 
-- 모바일(360px~)부터 데스크톱까지. 관리자 화면도 모바일에서 깨지지 않아야 한다.
-- 브레이크포인트는 antd와 동일: sm 576 · md 768 · lg 992 · xl 1200 · xxl 1600.
-- SCSS는 **모바일 우선**(기본이 모바일, 큰 화면은 `@include from(md)`). `max-width` 미디어쿼리를 섞지 않는다.
-- 스타일 변화는 CSS로, 렌더링할 컴포넌트가 바뀔 때만 `Grid.useBreakpoint()`.
-- 모바일 처리: 사이드 메뉴는 `lg` 미만에서 `Drawer`, `Table`은 `scroll={{ x: 'max-content' }}`, 주요 버튼은 `block`, 제목+액션은 `Flex wrap`.
-- 확인 항목: 페이지 가로 스크롤 없음, 텍스트 겹침·잘림 없음(`ellipsis`), 클릭 영역 44px 이상, 모달이 화면 안에 들어옴.
+- 화면·컴포넌트를 만들거나 레이아웃을 바꿀 때는 `fe-responsive-a11y` skill을 따른다.
 
 ### 7.3 접근성
 
-- 키보드로 조작 가능, 포커스 표시 유지. 클릭 요소는 `button`/`a` 또는 antd(`div onClick` 금지). 이미지에는 `alt`.
+- 접근성 규칙은 `fe-responsive-a11y` skill에 있다.
 
 ### 7.4 테마·SCSS
 
-- 색상·radius·폰트·간격의 기준은 `src/app/theme.ts`. SCSS에서는 antd가 노출하는 `var(--ant-*)`를 쓴다.
-- antd v6는 CSS 변수가 기본으로 켜져 있어 `cssVar` 설정이 필요 없다. 변수는 `:root`가 아니라 ConfigProvider 범위에만 생기므로 `body` 같은 전역 선택자에서는 쓸 수 없다.
-- antd 스타일 변경 순서: ① `theme.components` ② props ③ SCSS 모듈 안 `:global`. 전역 오버라이드 금지.
-- SCSS에 색상·간격·radius·폰트 크기를 하드코딩하지 않는다. 고정 치수는 `_variables.scss` 변수로. `1px`·`100%` 같은 값은 그대로 써도 된다.
-- 전역 헬퍼 클래스 금지. 인라인 `style`은 런타임 계산 값에만.
-- 폰트: `pretendard` 패키지의 `pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css`를 `main.tsx`에서 import한다.
-- 실제 기준 파일: `src/app/theme.ts`, `src/styles/_variables.scss`, `src/styles/_mixins.scss`(`from($bp)`), 사용 예는 `src/layout/*.module.scss`.
+- 스타일·SCSS·antd 테마를 다룰 때는 `fe-theme-scss` skill을 따른다.
 
 ## 8. API · 인증
 
 ### 8.1 API 호출
 
 - axios 인스턴스는 `src/common/api/axiosInstance.ts`의 `axiosInstance` 하나. HTTP 호출은 `src/domains/<domain>/api.ts`에서만 한다(예외: `axiosInstance.ts`의 CSRF 쿠키 발급).
-- API 함수는 일반 함수로 export한다(`getPages`, `updatePage`). 서비스 클래스 등 추가 레이어 금지.
-- 응답 래퍼(`ApiResponse<T>`)는 API 함수 안에서 벗겨 실제 데이터를 반환한다.
-- 조회 함수는 `signal?: AbortSignal`을 받아 요청 옵션으로 넘긴다.
-- 경로 변수는 `encodeURIComponent`, 쿼리스트링은 `params`로.
-- **URL 규칙**: `VITE_API_BASE_URL`은 로컬·운영 모두 빈 값이다. 로컬은 Vite `server.proxy`, 운영은 CloudFront `/api/*` behavior가 `/api` 요청을 백엔드로 넘긴다. `/api` prefix는 백엔드 컨트롤러 경로에 포함돼 있으므로 경로에 그대로 쓴다(`'/api/pages'`).
-- **OpenAPI 생성 클라이언트** — API를 연결할 때 이 순서를 따른다.
-  1. 쓸 API가 `src/common/api/generated/apis/`에 있는지 확인한다. 없거나 백엔드와 다르면 직접 만들지 않고 사용자에게 알린다(백엔드 실행 → `pnpm oag:generate`, 결과는 `openapi/`와 함께 커밋). `generated/`와 `openapi/`는 손으로 고치지 않는다.
-  2. 인스턴스가 `src/common/api/clients.ts`에 없으면 사용자·관리자 그룹 안에 이름순으로 추가한다(`new XxxControllerApi(undefined, basePath, axiosInstance)`, basePath를 빼면 `http://localhost`로 요청된다).
-  3. `api.ts`의 일반 함수가 생성 메서드를 호출하고 `unwrap()`으로 래퍼를 벗겨 반환한다. 파라미터가 있으면 첫 인자는 요청 객체, 옵션(`{ signal }`)은 그다음이다. 경로·쿼리 인코딩은 생성 코드가 한다.
-  4. CSRF 헤더는 넘기지 않는다(`axiosInstance`가 처리). 화면·쿼리에서는 생성 클래스를 직접 쓰지 않는다.
-
-**타입**
-
-- 요청·응답 타입은 `@/common/api/clients`에서 가져오는 생성 모델 타입을 쓰고 직접 정의하지 않는다. 아직 generated로 전환하지 않은 도메인의 직접 정의 타입은 전환할 때 지운다. 공통 타입은 `src/common/api/types.ts`에 둔다.
-- 백엔드 공통 응답은 `ApiResponse.java` 기준 `{ success, data, error }`이다. 오류는 `error: { code, message }`로 전달된다. 필드별 오류 구조는 없다.
-- 백엔드 컨트롤러·DTO·직렬화 설정을 확인해 맞춘다. **추측으로 필드를 만들지 않고**, 확인할 수 없으면 묻는다.
-- 날짜는 `string`, enum은 문자열 리터럴 유니온. 현재 생성 타입은 응답 필드도 `?`로 나오므로(백엔드에 required·nullable 정보 없음) `!`·`as`로 우회하지 않고 `??`·조건문으로 처리한다.
-- 타입은 런타임 검증이 아니다. 새 API는 실제 응답을 한 번 확인하고, 못 했으면 보고한다.
-
-```ts
-// src/domains/member/api.ts
-import { memberApi, type MyInfoResponse } from '@/common/api/clients';
-import { unwrap } from '@/common/api/unwrap';
-
-export async function getMyInfo(signal?: AbortSignal): Promise<MyInfoResponse> {
-  return unwrap(memberApi.getMyInfo({ signal }));
-}
-```
+- `generated/`와 `openapi/`는 손으로 고치지 않는다.
+- API 함수·타입을 만들거나 바꿀 때는 `fe-openapi-client` skill을 따른다.
 
 ### 8.2 TanStack Query
 

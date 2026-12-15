@@ -1,6 +1,6 @@
 #!/bin/bash
 # PostToolUse (Edit, MultiEdit, Write): BE Java 금지 패턴을 감지해 경고한다. 차단하지 않는다.
-# 근거: BE CLAUDE.md 1장(롬복·주입·import), 4장(엔티티·DTO), 6장(AssertJ만 사용)
+# 근거: BE CLAUDE.md 1장(롬복·주입·import), 4장(엔티티·DTO), be-test-writing skill(AssertJ만 사용)
 #
 # 검사 대상: take-care-of-my-fridge-be/ 아래 *.java 중, 아래 두 조건을 모두 만족하는 줄
 #   1. git 기준 추가된 줄 (git diff -U0 HEAD, 추적되지 않는 새 파일이면 전체)
@@ -109,9 +109,9 @@ report="$(awk -v disp="$display" -v is_test="$is_test" '
       if (s ~ /^import[ \t]+(static[ \t]+)?[A-Za-z0-9_.]+\.\*[ \t]*;/)
         out(i, s, "와일드카드 import 금지: 쓰는 클래스만 개별 import (BE CLAUDE.md 1장)")
       if (s ~ /org\.junit\.jupiter\.api\.Assertions([^A-Za-z0-9_]|$)/ || s ~ /org\.junit\.Assert([^A-Za-z0-9_]|$)/)
-        out(i, s, "JUnit 단언 import 금지: org.assertj.core.api.Assertions 사용 (BE CLAUDE.md 6장)")
+        out(i, s, "JUnit 단언 import 금지: org.assertj.core.api.Assertions 사용 (be-test-writing skill)")
       else if (s ~ /(^|[^A-Za-z0-9_])assert(Equals|NotEquals|True|False|Null|NotNull|Throws|ThrowsExactly|Same|NotSame|All|ArrayEquals|IterableEquals|LinesMatch|DoesNotThrow|Timeout|TimeoutPreemptively|InstanceOf)[ \t]*\(/)
-        out(i, s, "JUnit 단언 금지: AssertJ assertThat(...) / assertThatThrownBy(...) 사용 (BE CLAUDE.md 6장)")
+        out(i, s, "JUnit 단언 금지: AssertJ assertThat(...) / assertThatThrownBy(...) 사용 (be-test-writing skill)")
 
       # 필드 @Autowired: 어노테이션 뒤 첫 선언이 ( 없이 ; 로 끝나면 필드로 본다.
       if (!is_test && s ~ ("@Autowired" B)) {

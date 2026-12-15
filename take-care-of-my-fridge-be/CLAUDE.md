@@ -86,24 +86,13 @@ take-care-of-my-fridge-be/ 개발 규칙. 이 문서와 기존 코드의 패턴�
 - 날짜/시간 필드는 ISO-8601 문자열 기준 직렬화를 기본으로 하며, 필요 시 @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")를 명시한다.
 
 4.5 Repository & QueryDSL
-- 기본 CRUD는 JpaRepository<Entity, Long>을 상속한다.
-- 동적 쿼리, 복잡한 조인은 {Domain}RepositoryCustom 인터페이스와 {Domain}RepositoryImpl 구현체로 분리하여 JPAQueryFactory로 구현한다.
-- N+1 문제 방지를 위해 연관 엔티티 조회 시 join().fetchJoin()을 적극 사용한다.
-- 대량 배치 수정/삭제는 건당 쿼리 방지를 위해 Bulk 연산(execute() 또는 @Modifying)을 적용하고 영속성 컨텍스트 초기화를 처리한다.
+- Repository·QueryDSL을 작성할 때는 `be-querydsl` skill을 따른다.
 
 4.6 Redis와 잠금
-- Key 네이밍: 콜론(:) 계층형 구조 통일 ({도메인}:{목적}:{식별자}).
-- TTL 필수: 캐시 및 임시 데이터 저장 시 만료 시간(TTL)을 반드시 지정한다.
-- 잠금은 세 가지를 쓴다. Redisson 같은 범용 분산 락 라이브러리는 쓰지 않는다.
-  (초기에는 Facade에서 Redisson으로 잠그는 규칙이었으나, 실제 구현이 모두 아래 방식으로 정리되어 도입하지 않았다.)
-    - 같은 행을 동시에 바꾸는 요청: DB 비관적 락(`@Lock(PESSIMISTIC_WRITE)`, `SELECT ... FOR UPDATE`). Service 트랜잭션 안에서 잡는다.
-    - 짧은 중복 실행 방지(예: 상담 답 하나씩): Redis `SETNX` + TTL. 트랜잭션 밖에서 잡고 푼다. 푸는 쪽이 다른 스레드일 수 있으면 요청마다 만든 토큰으로 주인을 확인하고 Lua로 지운다.
-    - 스케줄러 중복 실행 방지: ShedLock(`@SchedulerLock`, Redis 저장소). 서버가 여러 대여도 한 대만 실행한다.
+- Redis 키·캐시·잠금을 다룰 때는 `be-redis-lock` skill을 따른다.
 
 4.7 Kafka 이벤트
-- 토픽 네이밍: 케밥 케이스(-) 및 행위 중심 (order-created, payment-completed).
-- Payload: 불변 Java record로 정의하며, 식별자(ID)와 상태 변경 추적에 필요한 최소 필드만 담는다.
-- 컨슈머 멱등성(Idempotency): 네트워크 재전송에 대비하여 동일한 메시지가 2회 이상 유입되어도 시스템 상태가 왜곡되지 않도록 중복 처리 검증 로직을 구현한다.
+- Kafka 토픽·이벤트·컨슈머를 다룰 때는 `be-kafka-event` skill을 따른다.
 
 5. API 응답 및 에러 표준
 
@@ -210,17 +199,4 @@ public enum ErrorCode {
 ```
 
 6. 테스트 작성
-- 실제 MySQL·Redis·Kafka가 필요한 테스트는 support의 컨테이너 베이스 클래스를 상속한다: [DB 테스트 작성 지침](../docs/testing/db-test-guide.md)
-- 검증은 AssertJ만 쓴다.
-    - 값: assertThat(...).isEqualTo(...) / containsExactly(...) / isEmpty() 등
-    - 예외: assertThatThrownBy(...).isInstanceOf(...) 또는 assertThatExceptionOfType(...)
-    - BusinessException은 에러 코드까지 확인한다: .extracting("errorCode").isEqualTo(ErrorCode.XXX)
-    - JUnit의 assertEquals, assertTrue, assertThrows 등은 쓰지 않는다.
-    - Mockito의 given, verify 등 목 설정과 호출 확인은 그대로 쓴다.
-- 테스트 설명은 @DisplayName에 한국어 한 문장으로, 무엇을 하면 어떻게 되는지 쓴다.
-    - 예: @DisplayName("DB에 같은 이름이 없고 끝부분이 같은 후보가 있으면 그 재료로 매칭한다")
-- 테스트 메서드 이름은 영어 동사로 시작하는 카멜 표기로 쓴다. 결과를 먼저 쓰고 조건은 _when 뒤에 쓴다.
-    - 형식: {동사}{결과}_when{조건} (조건이 없으면 _when을 생략)
-    - 예: returnsCustomIngredient_whenNoCandidate, throwsNotFound_whenSessionIsOthers, decreasesQuantityInExpiryOrder
-    - 대상 메서드 이름 뒤에 결과 끝말(_throw·_throws·_return·_returns·_success 등)을 붙여도 된다: {대상}_{결과}_when{조건}
-    - 예: delete_throwException_whenAlreadyDeleted, cancelPayment_returnCancellationId, confirmPayment_success
+- 테스트를 작성·수정할 때는 `be-test-writing` skill을 따른다.

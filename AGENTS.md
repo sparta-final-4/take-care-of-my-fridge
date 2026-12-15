@@ -50,3 +50,43 @@
 ## 결과 보고
 
 변경 파일과 이유, 실제 검증 명령·결과, 미검증 항목, 관련 문서 변경, 남은 결정 사항을 보고합니다. 가상의 커밋·PR·테스트 결과·성능 수치를 만들지 않습니다.
+
+## 하네스 사용법
+
+Claude Code 하네스는 `.claude/`에 있습니다. 규칙 원본은 한 곳에만 둡니다. 핵심 원칙은 CLAUDE.md에 두고, 상황별 세부 규칙은 skill에 둡니다.
+
+**실행형 skill (사람이 호출)**
+
+| 명령 | 언제 |
+|---|---|
+| `/feature <기능 설명>` | 기능 개발을 시작할 때. 탐색 → 정책 질문 → 계획 승인 → worklog에 확정 명세 저장 → 구현 |
+| `/api-sync [도메인\|엔드포인트\|list]` | BE·명세·FE 타입이 맞는지 대조할 때. `list`는 도메인과 API 문서 짝만 보여 줌 |
+| `/db-change [변경 내용]` | 테이블·칼럼을 바꿀 때. DB 문서와 운영 DB용 SQL 초안 갱신 |
+| `/new-page [이름] [경로] …` | FE 페이지를 추가할 때 |
+| `/worklog [경로\|작업명]` | 작업 기록을 채울 때 |
+
+**상황별 규칙 skill (작업에 맞으면 Claude가 스스로 로드)**
+
+| 영역 | skill | 로드되는 작업 |
+|---|---|---|
+| BE | `be-test-writing` | 테스트 코드 작성·수정 |
+| BE | `be-redis-lock` | Redis 키·캐시·TTL, 잠금 |
+| BE | `be-kafka-event` | Kafka 토픽·이벤트·컨슈머 |
+| BE | `be-querydsl` | Repository, QueryDSL, fetch join, 벌크 연산 |
+| FE | `fe-openapi-client` | API 연결, `api.ts`·타입·생성 클라이언트 |
+| FE | `fe-responsive-a11y` | 화면·컴포넌트 작성, 레이아웃 변경 |
+| FE | `fe-theme-scss` | SCSS·antd 테마·스타일 |
+
+**hook (`.claude/settings.json`에 등록, 자동 실행)**
+
+| 시점 | 하는 일 | 방식 |
+|---|---|---|
+| 세션 시작 | 현재 브랜치, 커밋 전 변경 파일, 최근 worklog를 컨텍스트에 넣음 | 막지 않음 |
+| 파일 편집 전 | `take-care-of-my-fridge-fe/src/common/api/generated/**`·`take-care-of-my-fridge-fe/openapi/**` 편집 | 차단 (`pnpm oag:generate`로만 갱신) |
+| 파일 읽기·편집 전 | env 파일: `.env.example`은 읽기·편집 가능, `.env.production`은 읽기만 가능, 그 밖의 `.env`·`.env.*`는 읽기·편집 모두 차단 | 차단 |
+| 명령 실행 전 | `npm`·`yarn`·`npx` 실행, `cat`·`grep` 등으로 차단 대상 env 파일 읽기 | 차단 (`pnpm`·`pnpm exec` 안내) |
+| Java 편집 후 | 새로 넣은 줄의 `@Setter`·`@Data`·`@AllArgsConstructor`·필드 `@Autowired`·와일드카드 import·JUnit 단언 | 경고 (오탐 가능성이 있어 막지 않음) |
+| FE 편집 후 | 바꾼 `.ts`·`.tsx`·`.scss`에 prettier 적용, eslint 결과 알림 | 자동 포맷 + 경고 |
+| 응답 종료 전 | 바뀐 영역만 BE `compileJava compileTestJava`, FE `pnpm typecheck` | 실패하면 종료 불가. 같은 오류로 3회 실패하면 사람에게 넘김 |
+
+전체 테스트(`./gradlew test`, `pnpm test`)는 hook이 돌리지 않습니다. 영역 CLAUDE.md의 "완료 전" 명령으로 직접 실행합니다.
