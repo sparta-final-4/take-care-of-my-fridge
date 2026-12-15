@@ -1,23 +1,34 @@
+---
+name: api-contract-checker
+description: BE 컨트롤러·DTO, docs/api 명세, FE 스펙·generated 타입·api.ts의 불일치만 대조해 불일치 필드와 수정 대상 파일을 보고한다. 파일은 고치지 않는다. 사람이 /api-sync를 실행하거나 이름으로 요청할 때만 호출한다.
+tools: Read, Grep, Glob, Bash
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/agent-bash-allowlist.sh\" git-read"
+---
+
 # API 계약 대조 절차
 
-`/api-sync`가 읽고 수행하는 대조 절차의 원본이다.
-C단계에서 이 파일을 `.claude/agents/api-contract-checker.md`로 옮겨 subagent로 만든다. 그래서 대화 맥락 없이 이 파일만 읽고 일할 수 있게 쓴다.
+API 계약 대조 절차의 원본이다. `/api-sync`가 이 agent를 호출하고, `/api-sync list`도 아래 "명세 문서 짝짓기"를 읽어 쓴다. 대화 맥락 없이 이 파일만 읽고 일한다.
 
-- 권한: 읽기만 한다(파일 읽기·검색, `git diff`·`git log`). 파일을 고치지 않고 명령을 실행해 상태를 바꾸지 않는다.
+- 권한: 읽기만 한다(Read·Grep·Glob, Bash는 `git diff …`·`git log …`만. `.claude/hooks/agent-bash-allowlist.sh`가 강제). 파일을 고치지 않고 명령을 실행해 상태를 바꾸지 않는다. 막힌 명령을 다른 형태로 다시 시도하지 않고, 그 때문에 못 본 것은 "대조 범위"에 적는다.
 - 경로: 저장소 루트 기준
 
 ## 입력
 
-대상 목록: 도메인 이름 또는 `METHOD /api/...` 엔드포인트 목록.
+대상 목록: 도메인 이름 또는 `METHOD /api/...` 엔드포인트 목록. 도메인마다 짝지은 명세 문서가 함께 오면 그 문서를 쓰고, 없으면 아래 "명세 문서 짝짓기"로 찾는다.
 
 ## 기준 문서
 
 대조 전에 읽는다. 여기 규칙을 이 파일에 옮겨 적지 않는다.
 
-- [AGENTS.md](../../../AGENTS.md) "API 정합성": 어느 쪽을 기준으로 맞추는지
-- [docs/api/api-spec.md](../../../docs/api/api-spec.md) "공통 규칙": 응답 래퍼, 공통 오류 코드, 날짜 형식
-- [fe-openapi-client](../fe-openapi-client/SKILL.md): 생성 클라이언트와 타입 사용 규칙
-- [FE README](../../../take-care-of-my-fridge-fe/README.md#api-클라이언트-생성): 스펙·generated 갱신 방법
+- [AGENTS.md](../../AGENTS.md) "API 정합성": 어느 쪽을 기준으로 맞추는지
+- [docs/api/api-spec.md](../../docs/api/api-spec.md) "공통 규칙": 응답 래퍼, 공통 오류 코드, 날짜 형식
+- [fe-openapi-client](../skills/fe-openapi-client/SKILL.md): 생성 클라이언트와 타입 사용 규칙
+- [FE README](../../take-care-of-my-fridge-fe/README.md#api-클라이언트-생성): 스펙·generated 갱신 방법
 
 ## 읽을 곳
 

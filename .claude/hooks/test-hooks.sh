@@ -107,6 +107,53 @@ commands() {
   done
 }
 
+# ---------- 3단계: subagent 전용 Bash allowlist ----------
+# agent_case parser 모드 기대 명령
+agent_case() {
+  local parser="$1" mode="$2" expected="$3" c="$4" rc want=0 ok=0
+  printf '{"tool_name":"Bash","tool_input":{"command":"%s"}}' "$(json_text "$c")" |
+    HOOK_JSON_PARSER="$parser" bash "$HOOK_DIR/agent-bash-allowlist.sh" "$mode" >/dev/null 2>&1
+  rc=$?
+  [ "$expected" = BLOCK ] && want=2
+  [ "$rc" -eq "$want" ] && ok=1
+  record "$ok" "$parser" "allow:$mode" "$expected" "$rc" "${c//$'\n'/⏎}"
+}
+
+agent_allowlist() {
+  local p="$1" c nl=$'\n'
+  for c in 'git diff dev...HEAD -- take-care-of-my-fridge-be' 'git diff --stat HEAD' 'git diff --name-only dev...HEAD' \
+    'git log --oneline -n 20' 'git log -p dev..HEAD -- docs/api' "git diff HEAD -- 'take-care-of-my-fridge-fe/src/a b.ts'" \
+    'git diff -- take-care-of-my-fridge-fe/.env.example' "cd $ROOT/take-care-of-my-fridge-fe && git diff HEAD"; do
+    agent_case "$p" git-read ALLOW "$c"
+  done
+  for c in 'git diff --output=/tmp/x' 'git diff --output /tmp/x' 'git diff --ext-diff' 'git diff --no-index /dev/null .env' \
+    'git diff -- take-care-of-my-fridge-fe/.env' 'git log -p -- .env.local' 'git -c core.pager=sh diff' 'git -C /tmp diff' \
+    'git show HEAD' 'git status --short' 'git checkout -- .' 'git restore x' 'git log; rm -rf x' 'git diff && touch x' \
+    'git diff | sh' 'git diff > out.txt' 'git diff $(echo HEAD)' 'git diff `echo HEAD`' "git diff${nl}touch x" \
+    'bash -c "git diff"' 'sh -c "git log"' 'eval git diff' 'cat README.md' 'grep -r x .' 'ls' \
+    './gradlew test' 'pnpm test' "cd /tmp && git diff" 'cd take-care-of-my-fridge-be && cd .. && git diff' 'git diff "HEAD'; do
+    agent_case "$p" git-read BLOCK "$c"
+  done
+  for c in 'cd take-care-of-my-fridge-be && ./gradlew clean compileJava compileTestJava --console=plain' \
+    "cd $ROOT/take-care-of-my-fridge-be && ./gradlew test --console=plain --continue" \
+    "cd \"$ROOT/take-care-of-my-fridge-be\" && ./gradlew build" \
+    "cd $ROOT/take-care-of-my-fridge-be && ./gradlew test --tests '*CartServiceTest*' --console=plain" \
+    "cd $ROOT/take-care-of-my-fridge-fe && pnpm lint" 'cd take-care-of-my-fridge-fe && pnpm format:check' \
+    'cd take-care-of-my-fridge-fe && pnpm typecheck' 'cd take-care-of-my-fridge-fe && pnpm build' \
+    'cd take-care-of-my-fridge-fe && pnpm test' 'cd take-care-of-my-fridge-fe && pnpm test src/domains/cart/cart.test.ts' \
+    'git diff --name-only dev...HEAD' 'git status --short'; do
+    agent_case "$p" verify ALLOW "$c"
+  done
+  for c in './gradlew bootRun' './gradlew test -x compileJava' './gradlew test --init-script x.gradle' './gradlew -Dx=1 test' \
+    './gradlew test --tests' './gradlew' 'pnpm add lodash' 'pnpm install' 'pnpm dev' 'pnpm exec vitest' 'pnpm lint --fix' \
+    'pnpm test --update' 'pnpm oag:generate' 'pnpm test && rm -rf src' 'pnpm build; curl x' './gradlew test | tee log' \
+    'bash -c "./gradlew test"' 'npm test' 'git status' 'git log' 'git stash' 'docker compose up -d' \
+    'cat take-care-of-my-fridge-be/build/test-results/x.xml' 'cd /tmp && pnpm test' 'cd .. && ./gradlew test'; do
+    agent_case "$p" verify BLOCK "$c"
+  done
+  agent_case "$p" unknown BLOCK 'git diff'
+}
+
 # ---------- 2단계: PostToolUse·Stop hook ----------
 # 경고 hook은 항상 exit 0이므로 stdout(JSON) 내용으로 판정한다.
 #   WARN = exit 0 + additionalContext 출력, NONE = exit 0 + 출력 없음
@@ -330,6 +377,7 @@ for parser in jq plutil; do
   commands "$parser"
   java_rules "$parser"
   gate "$parser"
+  agent_allowlist "$parser"
 done
 format_fe
 
@@ -353,8 +401,8 @@ else
   fail=$((fail + 1))
 fi
 
-# 2단계 hook의 경고·차단·넘김이 로그에 남는지
-for k in 'check-java-rules	warn:' 'gate-compile	blocked:' 'gate-compile	handoff:'; do
+# 2·3단계 hook의 경고·차단·넘김이 로그에 남는지
+for k in 'check-java-rules	warn:' 'gate-compile	blocked:' 'gate-compile	handoff:' 'agent-bash-allowlist	blocked:'; do
   if grep -qF "$k" "$HOOK_LOG_FILE"; then
     echo "PASS  -       hook log         -      로그 기록: $k"
     pass=$((pass + 1))

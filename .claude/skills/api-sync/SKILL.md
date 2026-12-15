@@ -19,7 +19,7 @@ API 계약을 대조한다. 경로는 저장소 루트 기준이다. 근거는 [
    - BE: `take-care-of-my-fridge-be/src/main/java/**/domain/` 아래 폴더
    - 명세: `docs/api/*-api.md`
    - FE: `take-care-of-my-fridge-fe/src/domains/` 아래 폴더
-2. 도메인마다 명세를 [contract-check.md](contract-check.md)의 "명세 문서 짝짓기" 규칙으로 찾는다.
+2. 도메인마다 명세를 [api-contract-checker](../../agents/api-contract-checker.md)의 "명세 문서 짝짓기" 규칙으로 찾는다.
 3. 표로 보여 준다. 행은 BE 도메인 이름순이고, BE에 없는 FE 도메인은 그 뒤에 붙인다.
 
    | 도메인 | API 문서 | FE domains 폴더 |
@@ -35,7 +35,7 @@ API 계약을 대조한다. 경로는 저장소 루트 기준이다. 근거는 [
 ## 1. 대상 정하기
 
 - 입력이 있으면 그 도메인(예: `cart`)이나 엔드포인트(예: `POST /api/cart/items`)가 대상이다.
-- 도메인의 명세는 [contract-check.md](contract-check.md)의 "명세 문서 짝짓기" 규칙으로 찾는다. "API 없음"인 도메인은 대조하지 않는다고 알린다. "확인 필요"면 대조를 시작하기 전에 사용자에게 묻는다.
+- 도메인의 명세는 [api-contract-checker](../../agents/api-contract-checker.md)의 "명세 문서 짝짓기" 규칙으로 찾는다. "API 없음"인 도메인은 대조하지 않는다고 알린다. "확인 필요"면 대조를 시작하기 전에 사용자에게 묻는다.
 - 없으면 이번 브랜치에서 바뀐 BE 컨트롤러·DTO가 대상이다.
   - `git diff --name-only dev...HEAD -- take-care-of-my-fridge-be/src/main` 와 `git status --short`에서 `controller/`·`dto/` 파일을 고른다.
   - 고를 것이 없으면 대상이 없다고 알리고 도메인을 묻는다.
@@ -43,12 +43,14 @@ API 계약을 대조한다. 경로는 저장소 루트 기준이다. 근거는 [
 
 ## 2. 대조 실행
 
-<!-- C단계: 이 절을 "api-contract-checker subagent를 대상 목록으로 호출한다"로 바꾼다. 입력·출력 형식은 같다. -->
+`api-contract-checker` subagent를 1단계의 대상 목록으로 호출한다. 절차·입력·출력 형식의 원본은 [api-contract-checker](../../agents/api-contract-checker.md)다.
 
-[contract-check.md](contract-check.md)를 읽고, 그 절차를 1단계의 대상 목록으로 직접 수행한다.
+- 넘기는 것: 대상 목록(도메인 또는 `METHOD /api/...`)과 1단계에서 짝지은 명세 문서
+- 받은 결과는 고치거나 줄이지 않고 3단계로 넘긴다.
+- subagent를 쓸 수 없는 환경이면 그 파일을 읽고 절차를 직접 수행한다. 이때 보고 첫 줄에 "subagent 없이 직접 대조"라고 적는다.
 
 ## 3. 보고
 
-- contract-check.md의 출력 형식 그대로 보여 준다.
+- api-contract-checker의 출력 형식 그대로 보여 준다.
 - 파일은 고치지 않는다. 고칠지와 어느 쪽에 맞출지는 사용자가 정한다.
 - 사용자가 고치라고 하면, 고칠 파일의 영역 규칙을 따른다. `openapi/`와 `generated/`는 손으로 고치지 않는다([FE README](../../../take-care-of-my-fridge-fe/README.md#api-클라이언트-생성)).

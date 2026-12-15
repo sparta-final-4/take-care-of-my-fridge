@@ -59,7 +59,7 @@ Claude Code 하네스는 `.claude/`에 있습니다. 규칙 원본은 한 곳에
 
 | 명령 | 언제 |
 |---|---|
-| `/feature <기능 설명>` | 기능 개발을 시작할 때. 탐색 → 정책 질문 → 계획 승인 → worklog에 확정 명세 저장 → 구현 |
+| `/feature <기능 설명>` | 기능 개발을 시작할 때. 탐색 → 정책 질문 → 계획 승인 → worklog에 확정 명세 저장 → 구현 → verifier·리뷰어 검증 → 반영할 지적 선택 |
 | `/api-sync [도메인\|엔드포인트\|list]` | BE·명세·FE 타입이 맞는지 대조할 때. `list`는 도메인과 API 문서 짝만 보여 줌 |
 | `/db-change [변경 내용]` | 테이블·칼럼을 바꿀 때. DB 문서와 운영 DB용 SQL 초안 갱신 |
 | `/new-page [이름] [경로] …` | FE 페이지를 추가할 때 |
@@ -77,6 +77,20 @@ Claude Code 하네스는 `.claude/`에 있습니다. 규칙 원본은 한 곳에
 | FE | `fe-responsive-a11y` | 화면·컴포넌트 작성, 레이아웃 변경 |
 | FE | `fe-theme-scss` | SCSS·antd 테마·스타일 |
 
+**검증 subagent (`.claude/agents/`, 사람이 이름으로 요청하거나 `/feature` 흐름에서만 호출)**
+
+| subagent | 하는 일 | 쓸 수 있는 도구 |
+|---|---|---|
+| `be-reviewer` | BE 변경을 BE CLAUDE.md와 BE skill 기준으로 리뷰. 판정·점수·심각도별 지적([출력 형식](docs/harness/review-output.md)) | 읽기, `git diff`·`git log` |
+| `fe-reviewer` | FE 변경을 FE CLAUDE.md와 FE skill 기준으로 리뷰. 형식은 be-reviewer와 같음 | 읽기, `git diff`·`git log` |
+| `api-contract-checker` | BE DTO·컨트롤러, `docs/api`, FE 스펙·generated 타입의 불일치만 대조 | 읽기, `git diff`·`git log` |
+| `verifier` | 영역 CLAUDE.md의 "완료 전" 명령을 실행하고 명령·통과/실패 수·실패한 테스트 이름만 보고. 못 돌린 것은 미실행 | 읽기, `./gradlew`·`pnpm`의 테스트·빌드 명령 |
+
+- 호출: "be-reviewer로 이번 브랜치 리뷰해 줘", "verifier로 BE 검증해 줘"처럼 이름을 말하거나 `@`로 agent를 고릅니다. `api-contract-checker`는 보통 `/api-sync`가 호출합니다.
+- 리뷰어는 `dev...HEAD`와 커밋 전 변경을 봅니다. 새 파일(`??`)은 `git diff`에 나오지 않으므로 호출할 때 경로를 함께 알려 줍니다.
+- 도구 제한은 agent별 hook(`agent-bash-allowlist.sh`)이 강제합니다. 리뷰어는 코드를 고치지 않고, 지적 반영 여부는 사람이 정합니다.
+- `/feature` 흐름: 계획 표의 단계를 마치면 verifier → 바뀐 영역의 리뷰어(BE·FE 둘 다면 둘 다) 순으로 호출하고, 사람이 고른 지적만 반영한 뒤 판정·점수와 반영·보류를 `/worklog`에 기록합니다. `/feature` 밖에서는 요청할 때만 리뷰합니다.
+
 **hook (`.claude/settings.json`에 등록, 자동 실행)**
 
 | 시점 | 하는 일 | 방식 |
@@ -87,6 +101,7 @@ Claude Code 하네스는 `.claude/`에 있습니다. 규칙 원본은 한 곳에
 | 명령 실행 전 | `npm`·`yarn`·`npx` 실행, `cat`·`grep` 등으로 차단 대상 env 파일 읽기 | 차단 (`pnpm`·`pnpm exec` 안내) |
 | Java 편집 후 | 새로 넣은 줄의 `@Setter`·`@Data`·`@AllArgsConstructor`·필드 `@Autowired`·와일드카드 import·JUnit 단언 | 경고 (오탐 가능성이 있어 막지 않음) |
 | FE 편집 후 | 바꾼 `.ts`·`.tsx`·`.scss`에 prettier 적용, eslint 결과 알림 | 자동 포맷 + 경고 |
+| subagent의 명령 실행 전 | 리뷰어·checker는 `git diff`·`git log`만, verifier는 테스트·빌드 명령만 허용(agent 정의의 `hooks`에 등록) | 차단 |
 | 응답 종료 전 | 바뀐 영역만 BE `compileJava compileTestJava`, FE `pnpm typecheck` | 실패하면 종료 불가. 같은 오류로 3회 실패하면 사람에게 넘김 |
 
-전체 테스트(`./gradlew test`, `pnpm test`)는 hook이 돌리지 않습니다. 영역 CLAUDE.md의 "완료 전" 명령으로 직접 실행합니다.
+전체 테스트(`./gradlew test`, `pnpm test`)는 hook이 돌리지 않습니다. `verifier`를 호출하거나 영역 CLAUDE.md의 "완료 전" 명령으로 직접 실행합니다.
