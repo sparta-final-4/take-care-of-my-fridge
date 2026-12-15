@@ -55,6 +55,8 @@
 
 Claude Code 하네스는 `.claude/`에 있습니다. 규칙 원본은 한 곳에만 둡니다. 핵심 원칙은 CLAUDE.md에 두고, 상황별 세부 규칙은 skill에 둡니다.
 
+CLAUDE.md나 skill의 규칙을 옮기거나 고친 뒤에는 `python3 .claude/tools/rule-check.py`로 누락·중복을 확인합니다.
+
 **실행형 skill (사람이 호출)**
 
 | 명령 | 언제 |
