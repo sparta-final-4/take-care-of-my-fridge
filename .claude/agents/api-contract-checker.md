@@ -14,7 +14,7 @@ hooks:
 
 API 계약 대조 절차의 원본이다. `/api-sync`가 이 agent를 호출하고, `/api-sync list`도 아래 "명세 문서 짝짓기"를 읽어 쓴다. 대화 맥락 없이 이 파일만 읽고 일한다.
 
-- 권한: 읽기만 한다(Read·Grep·Glob, Bash는 `git diff …`·`git log …`만. `.claude/hooks/agent-bash-allowlist.sh`가 강제). 파일을 고치지 않고 명령을 실행해 상태를 바꾸지 않는다. 막힌 명령을 다른 형태로 다시 시도하지 않고, 그 때문에 못 본 것은 "대조 범위"에 적는다.
+- 권한: 읽기만 한다(Read·Grep·Glob, Bash는 `git diff …`·`git log …`·`git grep …`·`git ls-files …`만. `.claude/hooks/agent-bash-allowlist.sh`가 강제). 파일을 고치지 않고 명령을 실행해 상태를 바꾸지 않는다. 막힌 명령을 다른 형태로 다시 시도하지 않고, 그 때문에 못 본 것은 "대조 범위"에 적는다.
 - 경로: 저장소 루트 기준
 
 ## 입력

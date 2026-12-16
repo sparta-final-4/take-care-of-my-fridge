@@ -151,6 +151,33 @@ agent_allowlist() {
     'cat take-care-of-my-fridge-be/build/test-results/x.xml' 'cd /tmp && pnpm test' 'cd .. && ./gradlew test'; do
     agent_case "$p" verify BLOCK "$c"
   done
+  # git-read: 저장소 검색(git grep, git ls-files)
+  for c in 'git grep -n recordRecipe -- take-care-of-my-fridge-be' 'git grep -l Transactional HEAD -- take-care-of-my-fridge-be/src' \
+    "git grep -F 'readOnly = true'" 'git grep -e save --or -e persist' 'git grep -C3 -i redisTemplate' 'git grep -o -w Autowired' \
+    'git grep --name-only --full-name -E "import java[.].+[*]"' 'git grep --no-textconv x' 'git ls-files' 'git ls-files -- take-care-of-my-fridge-be/src/main' \
+    'git ls-files --others --exclude-standard' "cd $ROOT/take-care-of-my-fridge-fe && git grep -n useQuery -- src"; do
+    agent_case "$p" git-read ALLOW "$c"
+  done
+  for c in 'git grep -O x' 'git grep -Ovim x' 'git grep -nO x' 'git grep --open-files-in-pager x' 'git grep --open-files-in-pager=vim x' \
+    'git grep --open x' 'git grep --no-index KEY' 'git grep --no-ind KEY' 'git grep --untracked KEY' 'git grep --untr KEY' \
+    'git grep --no-exclude-standard --untracked KEY' 'git grep -f .env' 'git grep -f patterns.txt' 'git grep -nf p.txt' 'git grep --file=p.txt' \
+    'git grep --textconv x' 'git grep KEY -- take-care-of-my-fridge-be/.env' 'git ls-files -- .env.local' 'git -c core.pager=vim grep x' \
+    'git grep -l x | xargs vim' 'git grep x; rm -rf y' 'git grep $(cat .env)' 'git grep x > out.txt' \
+    "python3 $ROOT/.claude/tools/junit-failures.py"; do
+    agent_case "$p" git-read BLOCK "$c"
+  done
+  # verify: JUnit 실패 목록 스크립트
+  for c in "python3 $ROOT/.claude/tools/junit-failures.py" "python3 \"$ROOT/.claude/tools/junit-failures.py\"" \
+    "cd $ROOT/take-care-of-my-fridge-be && python3 $ROOT/.claude/tools/junit-failures.py"; do
+    agent_case "$p" verify ALLOW "$c"
+  done
+  for c in 'python3 .claude/tools/junit-failures.py' "python3 $ROOT/.claude/tools/junit-failures.py --all" \
+    "python3 -I $ROOT/.claude/tools/junit-failures.py" "python3 $ROOT/.claude/tools/../tools/junit-failures.py" \
+    "python3 $ROOT/.claude/tools/rule-check.py" 'python3 -c "import os"' 'python3' 'python junit-failures.py' \
+    "python3 $ROOT/.claude/tools/junit-failures.py | head" "python3 $ROOT/.claude/tools/junit-failures.py > x.txt" \
+    "python3 $ROOT/.claude/tools/junit-failures.py; rm x" 'git grep -n x'; do
+    agent_case "$p" verify BLOCK "$c"
+  done
   agent_case "$p" unknown BLOCK 'git diff'
 }
 

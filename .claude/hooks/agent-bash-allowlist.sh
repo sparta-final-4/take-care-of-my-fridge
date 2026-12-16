@@ -2,10 +2,11 @@
 # PreToolUse (Bash), subagent 전용: 목록에 있는 명령 하나만 허용하고 나머지는 모두 차단한다.
 # 각 .claude/agents/*.md의 frontmatter `hooks`에서 모드를 인자로 넘겨 등록한다.
 #   git-read : be-reviewer, fe-reviewer, api-contract-checker
-#              git diff …, git log … 만 허용
+#              git diff …, git log …, git grep …, git ls-files … 만 허용
 #   verify   : verifier
 #              ./gradlew <clean|compileJava|compileTestJava|test|build> …,
-#              pnpm <lint|format:check|typecheck|build|test> …, git diff …, git status --short
+#              pnpm <lint|format:check|typecheck|build|test> …, git diff …, git status --short,
+#              python3 <저장소 루트>/.claude/tools/junit-failures.py (인자 없음)
 #
 # subagent frontmatter의 `tools`는 도구 이름만 받아 명령 단위로 제한할 수 없어서 이 hook이 강제한다.
 # 차단 기준:
@@ -25,8 +26,8 @@ block() {
   {
     echo "[agent-bash-allowlist] 차단($mode): $1"
     case "$mode" in
-      git-read) echo "이 agent는 Bash로 'git diff …'와 'git log …'만 실행할 수 있습니다. 파일은 Read·Grep·Glob으로 읽으세요." ;;
-      verify) echo "이 agent는 테스트·빌드 명령만 실행할 수 있습니다: ./gradlew clean|compileJava|compileTestJava|test|build, pnpm lint|format:check|typecheck|build|test, git diff, git status --short." ;;
+      git-read) echo "이 agent는 Bash로 'git diff …', 'git log …', 'git grep …', 'git ls-files …'만 실행할 수 있습니다. 파일은 Read로 읽으세요." ;;
+      verify) echo "이 agent는 테스트·빌드 명령만 실행할 수 있습니다: ./gradlew clean|compileJava|compileTestJava|test|build, pnpm lint|format:check|typecheck|build|test, git diff, git status --short, python3 $PROJECT_ROOT/.claude/tools/junit-failures.py." ;;
     esac
     echo "우회하지 말고, 실행하지 못한 것은 결과에 '미실행'이나 '확인 못 함'으로 적으세요."
   } >&2
@@ -86,6 +87,34 @@ check_git_args() {
   return 0
 }
 
+# git grep 인자 검사. git grep은 긴 옵션을 앞부분만 써도 받으므로(--open → --open-files-in-pager) 앞부분 일치로 막는다.
+#  - 다른 프로그램 실행: -O, --open-files-in-pager
+#  - 추적하지 않는 파일 검색(.env 내용 노출 가능): --no-index, --untracked, --no-exclude-standard
+#  - 파일에서 패턴 읽기(.env를 패턴으로 읽기 가능): -f, --file
+#  - 외부 변환 프로그램 실행: --textconv
+check_grep_args() {
+  local a name long
+  for a in "$@"; do
+    case "$a" in
+      --) ;;
+      --*)
+        name="${a%%=*}"
+        for long in --open-files-in-pager --no-index --untracked --no-exclude-standard --file --textconv; do
+          case "$long" in
+            "$name"*) block "git grep 옵션 '$a'는 쓸 수 없습니다" ;;
+          esac
+        done ;;
+      -*O* | -*f*)
+        # 짧은 옵션 묶음(-nO, -if) 포함
+        block "git grep 옵션 '$a'는 쓸 수 없습니다(-O, -f 금지)" ;;
+    esac
+    is_secret_env "$a" && block "env 파일($a)은 다루지 않습니다"
+  done
+  return 0
+}
+
+JUNIT_FAILURES="$PROJECT_ROOT/.claude/tools/junit-failures.py"
+
 word="$1"
 shift
 case "$mode:$word" in
@@ -93,7 +122,8 @@ case "$mode:$word" in
     sub="$1"
     shift
     case "$mode:$sub" in
-      *:diff | git-read:log) check_git_args "$@" ;;
+      *:diff | git-read:log | git-read:ls-files) check_git_args "$@" ;;
+      git-read:grep) check_grep_args "$@" ;;
       verify:status)
         [ $# -eq 1 ] && { [ "$1" = --short ] || [ "$1" = -s ]; } || block "git status는 --short만 허용합니다" ;;
       *) block "git $sub 는 허용 목록에 없습니다" ;;
@@ -112,6 +142,10 @@ case "$mode:$word" in
       esac
       shift
     done
+    ;;
+  verify:python3)
+    [ $# -eq 1 ] && [ "$1" = "$JUNIT_FAILURES" ] ||
+      block "python3는 '$JUNIT_FAILURES'를 인자 없이 실행할 때만 허용합니다"
     ;;
   verify:pnpm)
     script="$1"

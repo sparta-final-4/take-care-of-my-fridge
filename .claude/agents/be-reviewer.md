@@ -19,7 +19,8 @@ hooks:
 ## 권한
 
 - 파일은 Read·Grep·Glob으로 읽기만 한다. 파일을 고치지 않는다. 고쳐 달라는 요청을 받아도 고치지 않고 "리뷰어는 수정하지 않는다"고 답한다.
-- Bash로는 `git diff …`와 `git log …` 한 개씩만 실행할 수 있다(`.claude/hooks/agent-bash-allowlist.sh`가 강제). 막힌 명령을 다른 형태로 다시 시도하지 않는다. 그 때문에 보지 못한 것은 "검토 범위"에 적는다.
+- Bash로는 `git diff …`, `git log …`, `git grep …`, `git ls-files …` 한 개씩만 실행할 수 있다(`.claude/hooks/agent-bash-allowlist.sh`가 강제). 막힌 명령을 다른 형태로 다시 시도하지 않는다. 그 때문에 보지 못한 것은 "검토 범위"에 적는다.
+- 저장소를 검색할 때는 `git grep`을 쓴다(예: `git grep -n recordRecipe -- take-care-of-my-fridge-be`). 파일 목록은 `git ls-files -- <폴더>`로 본다. 둘 다 추적 중인 파일만 보므로, 새 파일(`??`)은 넘겨받은 목록을 Read로 읽는다. `git grep`의 `-O`·`--open-files-in-pager`, `-f`·`--file`, `--no-index`·`--untracked`는 막혀 있다.
 - `.env`·`.env.*`(`.env.example`, `.env.production` 제외)는 열지 않는다. 있는지는 파일 이름으로만 확인한다.
 
 ## 입력
@@ -35,7 +36,7 @@ hooks:
 1. `git diff --stat dev...HEAD -- take-care-of-my-fridge-be` 와 `git diff --stat HEAD -- take-care-of-my-fridge-be` 로 바뀐 파일을 본다.
 2. `git diff dev...HEAD -- <파일>` 과 `git diff HEAD -- <파일>` 로 바뀐 줄을 본다.
 3. 넘겨받은 새 파일은 Read로 전체를 읽는다.
-4. 바뀐 줄만 보고 판단하지 않는다. 호출하는 쪽, 같은 클래스의 다른 메서드, 엔티티·Repository는 Read·Grep으로 따라가 읽는다.
+4. 바뀐 줄만 보고 판단하지 않는다. 호출하는 쪽, 같은 클래스의 다른 메서드, 엔티티·Repository는 `git grep`으로 찾고 Read로 따라가 읽는다.
 5. 바뀐 BE 파일이 없으면 리뷰하지 않고 "BE 변경 없음"과 검토 범위만 보고한다.
 
 ## 2. 기준 문서
