@@ -75,7 +75,7 @@
 - `.claude/tools/junit-failures.py`: verifier가 JUnit 결과 파일에서 테스트 수와 실패 목록을 집계. 실패 목록 잘림(`93131fee`), 통과 시 테스트 수 미보고(`49444e3c`)를 고침.
 - `docs/harness/review-output.md`: 리뷰 출력 형식 원본.
 - `/feature`에 verifier → 리뷰어 → 반영 선택 → `/worklog` 흐름 연결(`0fd9604c`).
-- `verifier.md`(이번 수정, 커밋 전): 영역 `CLAUDE.md`는 Read로 읽는다고 명시. 이 세션의 BE 검증에서 verifier가 `grep … | head`로 "완료 전" 절을 읽으려다 allowlist에 막혔기 때문.
+- `verifier.md`(이번 수정, `71d7b1dd`): 영역 `CLAUDE.md`는 Read로 읽는다고 명시. 이 세션의 BE 검증에서 verifier가 `grep … | head`로 "완료 전" 절을 읽으려다 allowlist에 막혔기 때문.
 
 **계획과 달라진 점**
 - 계획서 디렉터리 구조에 없던 파일을 추가: `agent-bash-allowlist.sh`, `test-hooks.sh`, `lib/common.sh`, `.claude/tools/rule-check.py`, `.claude/tools/junit-failures.py`, `docs/harness/review-output.md`.
@@ -108,7 +108,7 @@
 - verifier 시험: 일부러 넣은 실패(`PageResponseTest` expected 4 but was 3)를 정확히 보고. Docker가 꺼져 있을 때 84건 실패를 해석 없이 보고.
 
 ## 연결과 남은 작업
-- 실제 커밋·PR: 커밋 `87ceb6a4`, `4cc2f94a`, `18fb78eb`, `f8561c13`, `029bce91`, `0456ca6c`, `f70fe07c`, `a6c3204a`, `eca643da`, `0fd9604c`, `1ea0ab1a`, `a7a97f1d`, `93131fee`, `49444e3c`(`chore/harness`). 이 worklog와 `verifier.md` 수정은 커밋 전. PR 없음.
+- 실제 커밋·PR: 커밋 `87ceb6a4`, `4cc2f94a`, `18fb78eb`, `f8561c13`, `029bce91`, `0456ca6c`, `f70fe07c`, `a6c3204a`, `eca643da`, `0fd9604c`, `1ea0ab1a`, `a7a97f1d`, `93131fee`, `49444e3c`, `71d7b1dd`(`chore/harness`). `71d7b1dd`는 이 worklog와 `verifier.md` 수정. PR 없음.
 - 테스트·화면 증거: 위 "검증" 표와 "이전 세션에서 확인한 시험". 화면 증거는 해당 없음.
 - 관련 결정(도메인 문서 변경 이력)·문제 기록: [하네스 도입 계획서](../harness/harness-plan.md). 문제 기록 없음.
 - 운영 메모: hook(`settings.json`)은 세션 중간에 고쳐도 대부분 바로 반영되지만, subagent 정의(`.claude/agents/`)는 새 세션부터 반영된다. 이번 `verifier.md` 수정도 새 세션부터 적용된다.
