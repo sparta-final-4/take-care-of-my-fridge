@@ -104,6 +104,6 @@ CLAUDE.md나 skill의 규칙을 옮기거나 고친 뒤에는 `python3 .claude/t
 | Java 편집 후 | 새로 넣은 줄의 `@Setter`·`@Data`·`@AllArgsConstructor`·필드 `@Autowired`·와일드카드 import·JUnit 단언 | 경고 (오탐 가능성이 있어 막지 않음) |
 | FE 편집 후 | 바꾼 `.ts`·`.tsx`·`.scss`에 prettier 적용, eslint 결과 알림 | 자동 포맷 + 경고 |
 | subagent의 명령 실행 전 | 리뷰어·checker는 `git diff`·`git log`·`git grep`·`git ls-files`만, verifier는 테스트·빌드 명령, `git diff`·`git status --short`, `junit-failures.py`만 허용(agent 정의의 `hooks`에 등록) | 차단 |
-| 응답 종료 전 | 바뀐 영역만 BE `compileJava compileTestJava`, FE `pnpm typecheck` | 실패하면 종료 불가. 같은 오류로 3회 실패하면 사람에게 넘김 |
+| 응답 종료 전 | 바뀐 영역만 BE `compileJava compileTestJava`, FE `pnpm typecheck` | 실패하면 종료 불가. 같은 오류로 3회 연속 실패하거나, 오류와 상관없이 연속 차단이 5회가 되면 사람에게 넘김 |
 
 전체 테스트(`./gradlew test`, `pnpm test`)는 hook이 돌리지 않습니다. `verifier`를 호출하거나 영역 CLAUDE.md의 "완료 전" 명령으로 직접 실행합니다.
