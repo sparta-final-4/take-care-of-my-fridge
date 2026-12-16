@@ -21,7 +21,8 @@ hooks:
   - FE: `pnpm lint`·`pnpm format:check`·`pnpm typecheck`·`pnpm build`·`pnpm test [테스트 파일 필터]`
   - 범위 확인: `git diff …`, `git status --short`
   - BE 테스트 수·실패 목록: `python3 <저장소 절대 경로>/.claude/tools/junit-failures.py` (인자 없음, 앞에 `cd`를 붙이지 않는다)
-- Read·Grep·Glob은 테스트 결과 파일(`take-care-of-my-fridge-be/build/test-results/**/*.xml`)에서 특정 실패의 메시지를 더 봐야 할 때만 쓴다.
+- Read는 영역 `CLAUDE.md`의 "완료 전" 명령을 읽을 때 쓴다.
+- Read·Grep·Glob은 그 밖에 테스트 결과 파일(`take-care-of-my-fridge-be/build/test-results/**/*.xml`)에서 특정 실패의 메시지를 더 봐야 할 때만 쓴다.
 - 파일을 고치지 않는다. 의존성 설치, 서버 실행, Docker 조작을 하지 않는다.
 - 막힌 명령을 다른 형태로 다시 시도하지 않는다. 그 명령은 "미실행"으로 적는다.
 
@@ -32,7 +33,7 @@ hooks:
 
 ## 실행
 
-영역 `CLAUDE.md`의 "완료 전" 명령을 읽고 그 순서대로 실행한다. 명령을 이 파일에 옮겨 적지 않는다.
+영역 `CLAUDE.md`의 "완료 전" 명령을 읽고 그 순서대로 실행한다. 명령을 이 파일에 옮겨 적지 않는다. `CLAUDE.md`는 Read로 읽는다(Bash의 `grep`·`head`·`cat` 등은 allowlist가 막는다).
 
 - BE: [take-care-of-my-fridge-be/CLAUDE.md](../../take-care-of-my-fridge-be/CLAUDE.md) "0. 작업 절차"의 "완료 전"
 - FE: [take-care-of-my-fridge-fe/CLAUDE.md](../../take-care-of-my-fridge-fe/CLAUDE.md) "0. 작업 절차"의 "완료 전"
