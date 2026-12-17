@@ -58,4 +58,4 @@ MySQL과 같은 방식(컨테이너를 JVM에서 한 번만 띄우고 공유, `@
 
 ## 이 문서를 가리키는 곳
 
-[테스트 전략](test-strategy.md)과 백엔드 [CLAUDE.md](../../take-care-of-my-fridge-be/CLAUDE.md) 6장에서 가리킵니다. `docs/conventions/backend.md`는 백엔드 `CLAUDE.md`로 안내하는 문서라 따로 링크하지 않습니다.
+[테스트 전략](test-strategy.md)과 백엔드 테스트 규칙 skill [be-test-writing](../../.claude/skills/be-test-writing/SKILL.md)에서 가리킵니다. `docs/conventions/backend.md`는 백엔드 `CLAUDE.md`로 안내하는 문서라 따로 링크하지 않습니다.
